@@ -30,6 +30,7 @@
 #ifndef DEPTH_IMAGE_PROC__POINT_CLOUD_XYZ_HPP_
 #define DEPTH_IMAGE_PROC__POINT_CLOUD_XYZ_HPP_
 
+#include <cstdint>
 #include <mutex>
 
 #include "depth_image_proc/visibility.h"
@@ -67,6 +68,8 @@ private:
   // Parameters
   double invalid_depth_;
   int64_t max_pixels_;
+  uint32_t decimation_x_;
+  uint32_t decimation_y_;
 
   // Publications
   std::mutex connect_mutex_;

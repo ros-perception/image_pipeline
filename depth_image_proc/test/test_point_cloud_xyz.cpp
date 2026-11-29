@@ -31,7 +31,10 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <limits>
 #include <memory>
 #include <string>
 #include <thread>
@@ -43,6 +46,7 @@
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+#include <sensor_msgs/point_cloud2_iterator.hpp>
 
 #include "depth_image_proc/point_cloud_xyz.hpp"
 
@@ -108,14 +112,10 @@ TEST(PointCloudXyzNodeTest, OversizedDimensionsDoNotCrash)
     {"--ros-args", "-r", std::string("__ns:=") + ns});
   auto node = std::make_shared<depth_image_proc::PointCloudXyzNode>(options);
 
-  std::thread node_spin_thread(
-    [node]() {
-      rclcpp::spin(node);
-    });
-
   auto helper_node = rclcpp::Node::make_shared("point_cloud_xyz_test_helper");
   rclcpp::executors::SingleThreadedExecutor helper_exec;
   helper_exec.add_node(helper_node);
+  helper_exec.add_node(node);
 
   std::atomic<int> output_count{0};
   auto out_sub = helper_node->create_subscription<sensor_msgs::msg::PointCloud2>(
@@ -208,13 +208,96 @@ TEST(PointCloudXyzNodeTest, OversizedDimensionsDoNotCrash)
   EXPECT_GT(output_count.load(), 0)
     << "PointCloudXyzNode should still process valid images after malformed ones.";
 
-  rclcpp::shutdown();
-  node_spin_thread.join();
+}
+
+template<typename T>
+void check_decimated_cloud(const std::string & encoding, T invalid_sample)
+{
+  const std::string ns = "/xyz_decimation_test";
+  rclcpp::NodeOptions options;
+  options.arguments({"--ros-args", "-r", "__ns:=" + ns});
+  options.parameter_overrides({{"decimation_x", 2}, {"decimation_y", 3}});
+
+  auto node = std::make_shared<depth_image_proc::PointCloudXyzNode>(options);
+  auto helper = rclcpp::Node::make_shared("xyz_decimation_helper");
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.add_node(node);
+  executor.add_node(helper);
+
+  sensor_msgs::msg::PointCloud2::ConstSharedPtr cloud;
+  auto sub = helper->create_subscription<sensor_msgs::msg::PointCloud2>(
+    ns + "/points", rclcpp::SensorDataQoS(),
+    [&cloud](sensor_msgs::msg::PointCloud2::ConstSharedPtr msg) {cloud = msg;});
+  image_transport::ImageTransport transport{*helper};
+  auto pub = transport.advertiseCamera(ns + "/image_rect", 1);
+
+  constexpr uint32_t width = 5;
+  constexpr uint32_t height = 4;
+  constexpr uint32_t step = (width + 1) * sizeof(T);
+  std::vector<uint8_t> data(step * height, 0);
+  for (uint32_t v = 0; v < height; ++v) {
+    for (uint32_t u = 0; u < width; ++u) {
+      const T depth = v == 3 && u == 2 ? invalid_sample :
+        depth_image_proc::DepthTraits<T>::fromMeters(1 + v + 0.125 * u);
+      std::memcpy(data.data() + v * step + u * sizeof(T), &depth, sizeof(T));
+    }
+  }
+  auto img = make_image(encoding, width, height, step, std::move(data));
+  auto info = make_camera_info(width, height);
+
+  const auto deadline = std::chrono::steady_clock::now() + 5s;
+  while (!cloud && std::chrono::steady_clock::now() < deadline) {
+    executor.spin_some();
+    if (pub.getNumSubscribers() != 0) {
+      pub.publish(img, info);
+    }
+    std::this_thread::sleep_for(20ms);
+  }
+  ASSERT_NE(cloud, nullptr);
+  EXPECT_EQ(cloud->header.frame_id, "camera");
+  ASSERT_EQ(cloud->width, 3u);
+  ASSERT_EQ(cloud->height, 2u);
+  EXPECT_EQ(cloud->row_step, cloud->width * cloud->point_step);
+  EXPECT_EQ(cloud->data.size(), cloud->row_step * cloud->height);
+
+  sensor_msgs::PointCloud2ConstIterator<float> x(*cloud, "x");
+  sensor_msgs::PointCloud2ConstIterator<float> y(*cloud, "y");
+  sensor_msgs::PointCloud2ConstIterator<float> z(*cloud, "z");
+  for (uint32_t v : {0u, 3u}) {
+    for (uint32_t u : {0u, 2u, 4u}) {
+      if (v == 3 && u == 2) {
+        EXPECT_TRUE(std::isnan(*x));
+        EXPECT_TRUE(std::isnan(*y));
+        EXPECT_TRUE(std::isnan(*z));
+      } else {
+        const double depth = 1 + v + 0.125 * u;
+        EXPECT_NEAR(*x, (u - 2.5) * depth / 100.0, 1e-6);
+        EXPECT_NEAR(*y, (v - 2.0) * depth / 100.0, 1e-6);
+        EXPECT_NEAR(*z, depth, 1e-6);
+      }
+      ++x;
+      ++y;
+      ++z;
+    }
+  }
+}
+
+TEST(PointCloudXyzNodeTest, DecimatesMillimeterDepth)
+{
+  check_decimated_cloud<uint16_t>(sensor_msgs::image_encodings::TYPE_16UC1, 0);
+}
+
+TEST(PointCloudXyzNodeTest, DecimatesFloatingPointDepth)
+{
+  check_decimated_cloud<float>(
+    sensor_msgs::image_encodings::TYPE_32FC1, std::numeric_limits<float>::quiet_NaN());
 }
 
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
+  const int result = RUN_ALL_TESTS();
+  rclcpp::shutdown();
+  return result;
 }
