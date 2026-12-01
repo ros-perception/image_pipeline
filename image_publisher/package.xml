@@ -2,18 +2,8 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>image_publisher</name>
-<<<<<<< HEAD
   <version>7.1.7</version>
-  <description>
-
-      Contains a node publish an image stream from single image file
-      or avi motion file.
-
-  </description>
-=======
-  <version>8.0.2</version>
   <description>Publishes an image file, a video file or a camera device as a ROS 2 image topic.</description>
->>>>>>> ab74965 (Document image_publisher for ROS 2 (#1221))
 
   <maintainer email="vincent.rabaud@gmail.com">Vincent Rabaud</maintainer>
   <maintainer email="chris.ye@intel.com">Chris Ye</maintainer>
