@@ -40,16 +40,33 @@
 namespace image_publisher
 {
 
+/// Node that publishes an image file, a video file or a camera device as a ROS image topic.
+/**
+ * The image is published on ``image_raw`` with image_transport, together with a
+ * ``camera_info`` message, at the rate given by the ``publish_rate`` parameter.
+ *
+ * The node is registered as the ``image_publisher::ImagePublisher`` component.
+ */
 class ImagePublisher : public rclcpp::Node
 {
 public:
+  /// Create the node and start publishing.
+  /**
+   * \param options The options of the node.
+   * \param filename The default value of the ``filename`` parameter: the path of an image or
+   *   a video file, or the number of a camera device. A value given as parameter override
+   *   in \p options takes precedence.
+   */
   ImagePublisher(
     const rclcpp::NodeOptions & options,
     const std::string & filename = "");
 
 protected:
+  /// Open ``filename``, apply the flip and field of view parameters and start publishing.
   void onInit();
+  /// Read the next frame if needed, and publish the image and the camera info.
   void doWork();
+  /// Restart the publishing timer and load the camera info from ``camera_info_url``.
   void reconfigureCallback();
 
 private:
