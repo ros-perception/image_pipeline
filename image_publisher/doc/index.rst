@@ -7,14 +7,10 @@ It is useful to test image processing nodes without a real camera: replay a sing
 
 .. code-block:: console
 
-<<<<<<< HEAD
-   ros2 run image_publisher image_publisher /opt/ros/rolling/share/rviz/images/splash.png
-=======
    $ ros2 run image_publisher image_publisher_node /path/to/image.png
 
 The package provides a single ``image_publisher::ImagePublisher`` component, which is also available as the ``image_publisher_node`` executable.
 See :doc:`components` for its topics and parameters, and :doc:`tutorials` to get started.
->>>>>>> ab74965 (Document image_publisher for ROS 2 (#1221))
 
 .. toctree::
    :maxdepth: 2
