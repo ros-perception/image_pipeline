@@ -1,133 +1,294 @@
 Tutorials
 =========
 
+.. _Using image_proc Launch File:
+
+Debayering and rectifying a camera
+----------------------------------
+
+This tutorial uses the ``image_proc.launch.py`` launch file to get color, undistorted images from a camera.
+
+Prerequisites
+^^^^^^^^^^^^^
+
+You need a camera driver that publishes ``image_raw`` and ``camera_info``, with a calibrated camera.
+To calibrate it, see `camera_calibration <https://docs.ros.org/en/rolling/p/camera_calibration/>`_.
+Without a camera, you can simulate one with `image_publisher <https://docs.ros.org/en/rolling/p/image_publisher/>`_ and a calibration file.
+
+.. warning::
+
+   With Fast DDS, the default RMW implementation, ``image_rect`` and ``image_rect_color`` are not published if the camera publishes ``camera_info`` with the ``VOLATILE`` durability.
+   See :ref:`known-issues`.
+
+1. Find the camera topics
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Start your camera driver and list the raw image topics:
+
+.. code-block:: console
+
+   $ ros2 topic list | grep image_raw
+   /my_camera/image_raw
+
+In this tutorial the camera publishes ``/my_camera/image_raw`` and ``/my_camera/camera_info``.
+
+2. Start image_proc
+^^^^^^^^^^^^^^^^^^^
+
+Start ``image_proc`` in the namespace of the camera.
+If you run on a robot, start it on the robot, next to the camera driver, so that raw images do not go over the network:
+
+.. code-block:: console
+
+   $ ros2 launch image_proc image_proc.launch.py namespace:=my_camera
+
+The components subscribe to ``image_raw`` and ``camera_info`` in the ``/my_camera`` namespace, and publish ``image_mono``, ``image_color``, ``image_rect`` and ``image_rect_color`` in the same namespace.
+
+3. View the images
+^^^^^^^^^^^^^^^^^^
+
+In another terminal (on your computer, if you run on a robot), display the color, undistorted image:
+
+.. code-block:: console
+
+   $ ros2 run rqt_image_view rqt_image_view /my_camera/image_rect_color
+
+The components are lazy: nothing is computed until a node, here ``rqt_image_view``, subscribes to an output.
+
 .. _Launch image_proc Components:
 
-Launching image_proc Components
--------------------------------
-While each of the components is available as a ROS 2 node, the
-recommended way to build pipelines is using the components as
-this will save overhead by not having to serialize messages
-between components.
+Building a pipeline from components
+-----------------------------------
 
-The example below creates two composable nodes:
- * ``rectify_node`` subscribes to ``image_raw``, rectifies the
-   image and publishes it at ``image_rect``.
- * ``crop_decimage_node`` subscribes to the rectified
-   ``image_rect``, decimates it to half the size and publishes
-   the ``image_downsized``.
+``image_proc.launch.py`` starts a fixed pipeline.
+To build your own, load the components you need in a container from your own launch file.
+
+This tutorial reduces the resolution of a camera by 2 with ``CropDecimateNode``, and then rectifies the smaller image with ``RectifyNode``.
+Decimating first makes the rectification 4 times cheaper.
+``CropDecimateNode`` updates the camera info for the smaller image, so ``RectifyNode`` can still rectify it.
+
+Prerequisites
+^^^^^^^^^^^^^
+
+You need a calibrated camera that publishes ``/my_camera/image_raw`` and ``/my_camera/camera_info``, as in the previous tutorial.
+
+If you have not done so already `create a workspace <https://docs.ros.org/en/rolling/ROS-Framework/client-libraries/Working-with-Client-Libraries/Creating-A-Workspace/Creating-A-Workspace.html>`_.
+
+1. Create a package
+^^^^^^^^^^^^^^^^^^^
+
+In the ``src`` directory of your workspace, create a package for the launch file:
+
+.. code-block:: console
+
+   $ ros2 pkg create --build-type ament_cmake --license Apache-2.0 image_proc_tutorial
+   $ mkdir image_proc_tutorial/launch
+
+2. Write the launch file
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Create ``launch/downsized.launch.py``:
 
 .. code-block:: python
 
-    from launch import LaunchDescription
-    from launch_ros.actions import ComposableNodeContainer
-    from launch_ros.descriptions import ComposableNode
+   from launch import LaunchDescription
+   from launch_ros.actions import ComposableNodeContainer
+   from launch_ros.descriptions import ComposableNode
 
-    def generate_launch_description():
 
-        composable_nodes = [
-            ComposableNode(
-                package='image_proc',
-                plugin='image_proc::RectifyNode',
-                name='rectify_node',
-                remappings=[
-                    ('image', 'image_raw'),
-                    ('image_rect', 'image_rect')
-                ],
-            ),
-            ComposableNode(
-                package='image_proc',
-                plugin='image_proc::CropDecimateNode',
-                name='crop_decimate_node',
-                remappings=[
-                    ('in/image_raw', 'image_rect'),
-                    ('out/image_raw', 'image_downsized')
-                ],
-                parameters={
-                    'decimation_x': 2,
-                    'decimation_y': 2,
-                }
-            )
-        ]
+   def generate_launch_description():
+       return LaunchDescription([
+           ComposableNodeContainer(
+               name='downsized_container',
+               namespace='my_camera',
+               package='rclcpp_components',
+               executable='component_container',
+               composable_node_descriptions=[
+                   ComposableNode(
+                       package='image_proc',
+                       plugin='image_proc::CropDecimateNode',
+                       name='decimate',
+                       namespace='my_camera',
+                       parameters=[{
+                           'decimation_x': 2,
+                           'decimation_y': 2,
+                       }],
+                       remappings=[
+                           ('in/image_raw', 'image_raw'),
+                           ('out/image_raw', 'downsized/image_raw'),
+                       ],
+                   ),
+                   ComposableNode(
+                       package='image_proc',
+                       plugin='image_proc::RectifyNode',
+                       name='rectify',
+                       namespace='my_camera',
+                       remappings=[
+                           ('image', 'downsized/image_raw'),
+                           ('image_rect', 'downsized/image_rect'),
+                       ],
+                   ),
+               ],
+               output='screen',
+           ),
+       ])
 
-        container = ComposableNodeContainer(
-            name='image_proc_container',
-            package='rclcpp_components',
-            executable='component_container',
-            composable_node_descriptions=composable_nodes,
-        )
+Both components are loaded in the same container, in the ``my_camera`` namespace:
 
-        return LaunchDescription([container])
+* ``CropDecimateNode`` subscribes to ``image_raw`` and ``camera_info``, and publishes ``downsized/image_raw`` and ``downsized/camera_info``.
+  Remapping ``in/image_raw`` and ``out/image_raw`` is enough: the camera info topics follow the image topics.
+* ``RectifyNode`` subscribes to ``downsized/image_raw`` and ``downsized/camera_info``, and publishes ``downsized/image_rect``.
 
-Using Compressed Image Transport
---------------------------------
-All of the components and nodes in ``image_proc`` support ``image_transport``.
-This allows a subscriber to specify the transport to
-be used. By default, this is ``raw``, which means an uncompressed
-``sensor_msgs/Image``. When transmitting images over limited bandwidth
-networks, such as WiFi, it can be helpful to use ``compressed`` format.
+.. note::
 
-.. code-block:: bash
+   If the camera publishes Bayer images, ``CropDecimateNode`` also debayers them: with an even decimation, the output is a ``bgr8`` image.
 
-    $ ros2 run image_proc rectify_node --ros-args -p image_transport:=compressed
+3. Install the launch file
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Add the dependencies to ``package.xml``:
+
+.. code-block:: xml
+
+   <exec_depend>image_proc</exec_depend>
+   <exec_depend>launch_ros</exec_depend>
+   <exec_depend>rclcpp_components</exec_depend>
+
+and install the ``launch`` directory in ``CMakeLists.txt``, before ``ament_package()``:
+
+.. code-block:: cmake
+
+   install(DIRECTORY launch
+     DESTINATION share/${PROJECT_NAME})
+
+4. Build and run
+^^^^^^^^^^^^^^^^
+
+Build the package from the root of your workspace, source it and start the launch file:
+
+.. code-block:: console
+
+   $ colcon build --packages-select image_proc_tutorial
+   $ source install/setup.bash
+   $ ros2 launch image_proc_tutorial downsized.launch.py
+
+In another terminal, check the size of the rectified image, half the size of the camera image:
+
+.. code-block:: console
+
+   $ ros2 topic echo --once --field width /my_camera/downsized/image_rect
+
+and display it:
+
+.. code-block:: console
+
+   $ ros2 run rqt_image_view rqt_image_view /my_camera/downsized/image_rect
+
+Using compressed images
+-----------------------
+
+All the components use ``image_transport``.
+When the camera is on another computer, for example on a robot connected over WiFi, subscribing to the compressed image instead of the raw one uses much less bandwidth.
+
+The ``image_transport`` parameter selects the transport used to subscribe to the input image.
+For example, to rectify the compressed image of a camera (``/my_camera/image_raw/compressed``):
+
+.. code-block:: console
+
+   $ ros2 run image_proc rectify_node --ros-args \
+       -r image:=/my_camera/image_raw \
+       -p image_transport:=compressed
+
+The ``compressed`` transport is provided by `image_transport_plugins <https://github.com/ros-perception/image_transport_plugins>`_, which must be installed on both computers.
 
 Remapping camera_info Topics
 ----------------------------
-See `tutorial in image_pipline <https://docs.ros.org/en/rolling/p/image_pipeline/tutorials.html#remapping-camera-info-topics>`_.
+See `the tutorial in image_pipeline <https://docs.ros.org/en/rolling/p/image_pipeline/tutorials.html#remapping-camera-info-topics>`_.
 
 Using QoS Overrides
 -------------------
-See `tutorial in image_pipline <https://docs.ros.org/en/rolling/p/image_pipeline/tutorials.html#using-qos-overrides>`_.
+See `the tutorial in image_pipeline <https://docs.ros.org/en/rolling/p/image_pipeline/tutorials.html#using-qos-overrides>`_.
 
-.. _Using image_proc Launch File:
+Tracking an ArUco marker
+------------------------
 
-Using image_proc Launch File
-----------------------------
-Make sure your camera driver is running. To see the available raw
-image topics from compatible drivers you can check:
+This tutorial generates an ArUco marker, publishes a picture of it with ``image_publisher`` as if it came from a camera, and tracks it with ``TrackMarkerNode``.
+Replace ``image_publisher`` with your camera to track a real marker.
 
-.. code-block:: bash
+Prerequisites
+^^^^^^^^^^^^^
 
-    $ ros2 topic list | grep image_raw
+You need ``image_publisher`` and the Python bindings of OpenCV with the ``aruco`` module (OpenCV 4.7 or newer):
 
-Normally the raw image from the camera driver is not what you want
-for visual processing, but rather an undistorted and (if necessary)
-debayered image. This is the job of ``image_proc``. If you are
-running on a robot, it's probably best to run ``image_proc`` there.
-For example, if the driver is publishing topics ``/my_camera/image_raw``
-and ``/my_camera/camera_info`` you would do:
+.. code-block:: console
 
-.. code-block:: bash
+   $ sudo apt install ros-rolling-image-publisher python3-opencv
 
-    $ ros2 launch image_proc image_proc.launch.py namespace:=my_camera
+1. Generate a marker
+^^^^^^^^^^^^^^^^^^^^
 
-Notice that we push our ``image_proc`` launch file down into the
-``/my_camera`` namespace, in which it subscribes to the ``image_raw``
-and ``camera_info`` topics. All output topics are likewise published
-within the ``/my_camera`` namespace.
+``TrackMarkerNode`` looks for one marker of one dictionary.
+By default, it looks for the marker ``0`` of the ``DICT_6X6_250`` dictionary: 6x6 markers with IDs from 0 to 249.
 
-In a separate terminal (on your home machine, if you are running on a robot):
+Generate a picture of the marker ``7``, 100 pixels wide, in the middle of a 640x480 white image:
 
-.. code-block:: bash
+.. code-block:: console
 
-    $ ros2 run image_view image_view --ros-args -r image:=my_camera/image_rect_color
+   $ python3 -c "
+   import cv2, numpy as np
+   dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_6X6_250)
+   image = np.full((480, 640), 255, np.uint8)
+   image[190:290, 270:370] = cv2.aruco.generateImageMarker(dictionary, 7, 100)
+   cv2.imwrite('marker.png', image)"
 
-This will display an undistorted color image from ``my_camera``.
+To print a marker, generate it larger, for example 1000 pixels wide, and keep a white border around it.
+Markers can also be generated online, for example with `this generator <https://chev.me/arucogen/>`_.
 
-Using the TrackMarkerNode
--------------------------
-When generating markers, be sure to pay attention to the selection
-of the dictionary. The default dictionary is ``DICT_6X6_250`` which
-means you want your marker to be of the 6X6 size, with an ID of 0-249.
+2. Publish the picture
+^^^^^^^^^^^^^^^^^^^^^^
 
-There are two ways to generate markers:
+Publish ``marker.png`` with ``image_publisher``, with a horizontal field of view of 90 degrees.
+``image_publisher`` publishes ``image_raw`` and a matching ``camera_info``, with a focal length of 320 pixels:
 
- * The `OpenCV Tutorial <https://docs.opencv.org/4.5.4/d5/dae/tutorial_aruco_detection.html>`_
-   shows programmatic ways to generate markers.
- * There are a variety of online Aruco marker generation webpages,
-   `this one <https://chev.me/arucogen/>` is very easy to generate
-   individual markers.
+.. code-block:: console
 
-Once the marker is printed, be sure to set the ``marker_id`` and
-``marker_size`` parameters for the node. It is recommended to measure
-the marker size as printing the marker could incur scaling.
+   $ ros2 run image_publisher image_publisher_node marker.png --ros-args -p field_of_view:=90.0
+
+3. Track the marker
+^^^^^^^^^^^^^^^^^^^
+
+In another terminal, start ``TrackMarkerNode``.
+Set ``marker_id`` to the ID of the marker, and ``marker_size`` to the length of its edge, in meters: here 10 cm.
+With a real marker, measure the printed marker, since printing can scale it.
+
+.. code-block:: console
+
+   $ ros2 run image_proc track_marker_node --ros-args \
+       -r image:=image_raw \
+       -p marker_id:=7 -p marker_size:=0.1
+
+In a third terminal, print the pose of the marker:
+
+.. code-block:: console
+
+   $ ros2 topic echo --once /tracked_pose
+   header:
+     stamp:
+       sec: 1796166361
+       nanosec: 72378278
+     frame_id: camera
+   pose:
+     position:
+       x: -0.0005050505116062987
+       y: -0.0005050505116062846
+       z: 0.32323232804574886
+     orientation:
+       x: 1.0
+       y: -7.928488084958457e-21
+       z: 3.100639984395459e-11
+       w: -3.100624739939141e-11
+   ---
+
+The pose is in the frame of the image, the optical frame of the camera: x to the right, y down and z forward.
+The marker is in the center of the image, about 0.32 m in front of the camera: a 0.1 m marker that is 100 pixels wide, seen with a focal length of 320 pixels.
+Its z axis points towards the camera, hence the 180 degree rotation around x.

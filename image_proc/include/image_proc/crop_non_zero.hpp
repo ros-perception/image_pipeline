@@ -40,9 +40,15 @@
 namespace image_proc
 {
 
+/// Crops a single-channel image, such as a depth image, to its largest non-zero region.
+/**
+ * Subscribes to ``image_raw`` and publishes ``image``.
+ * Also available as the ``crop_non_zero_node`` executable.
+ */
 class CropNonZeroNode : public rclcpp::Node
 {
 public:
+  /// Create the ``image`` publisher.
   explicit CropNonZeroNode(const rclcpp::NodeOptions &);
 
 private:

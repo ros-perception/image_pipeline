@@ -43,10 +43,16 @@
 namespace image_proc
 {
 
+/// Removes the lens distortion of an image, using the calibration in its camera info.
+/**
+ * Subscribes to ``image`` and ``camera_info`` and publishes ``image_rect``.
+ * Also available as the ``rectify_node`` executable.
+ */
 class RectifyNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and create the ``image_rect`` publisher.
   explicit RectifyNode(const rclcpp::NodeOptions &);
 
 private:
