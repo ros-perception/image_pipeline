@@ -20,7 +20,7 @@ ComposableNode(
 
 ## Documentation
 
-The full documentation, including all the parameters and tutorials, is in the [doc](https://github.com/ros-perception/image_pipeline/blob/rolling/image_publisher/doc/index.rst) directory and it is published at [docs.ros.org](https://docs.ros.org/en/rolling/p/image_publisher/).
+The full documentation, including all the parameters and tutorials, is in the [doc](https://github.com/ros-perception/image_pipeline/blob/kilted/image_publisher/doc/index.rst) directory and it is published at [docs.ros.org](https://docs.ros.org/en/rolling/p/image_publisher/).
 
 To build it locally, [install rosdoc2](https://github.com/ros-infrastructure/rosdoc2#installation) and run:
 
