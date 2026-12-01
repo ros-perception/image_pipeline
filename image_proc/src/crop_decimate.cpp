@@ -103,7 +103,7 @@ void decimate(const cv::Mat & src, cv::Mat & dst, int decimation_x, int decimati
 }
 
 CropDecimateNode::CropDecimateNode(const rclcpp::NodeOptions & options)
-: Node("CropNonZeroNode", options)
+: Node("CropDecimateNode", options)
 {
   // TransportHints does not actually declare the parameter
   this->declare_parameter<std::string>("image_transport", "raw");
