@@ -59,10 +59,15 @@
 namespace image_view
 {
 
+/// Saves the images of a topic to files, at most one every ``sec_per_frame`` seconds.
+/**
+ * Also available as the ``extract_images`` executable.
+ */
 class ExtractImagesNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and subscribe to the input topics.
   explicit ExtractImagesNode(const rclcpp::NodeOptions & options);
 
 private:

@@ -72,10 +72,15 @@ using stereo_msgs::msg::DisparityImage;
 using message_filters::sync_policies::ExactTime;
 using message_filters::sync_policies::ApproximateTime;
 
+/// Displays the left and right images of a stereo camera and their disparity image.
+/**
+ * Also available as the ``stereo_view`` executable.
+ */
 class StereoViewNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and subscribe to the input topics.
   explicit StereoViewNode(const rclcpp::NodeOptions & options);
   explicit StereoViewNode(const StereoViewNode &) = default;
   explicit StereoViewNode(StereoViewNode &&) = default;
