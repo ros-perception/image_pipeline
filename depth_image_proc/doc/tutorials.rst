@@ -226,9 +226,25 @@ The depth image and the color or intensity image have separate parameters:
 * ``depth_image_transport`` for the depth image, for example ``compressedDepth``, from the ``compressed_depth_image_transport`` package,
 * ``image_transport`` for the color or intensity image, for example ``compressed``, from the ``compressed_image_transport`` package.
 
+With a transport other than ``raw``, the node subscribes to the topic of the transport, next to the image topic: ``image_rect/compressedDepth`` instead of ``image_rect``.
+The camera info is still next to the image topic.
+
+To try it with the bag of the first tutorial, publish a compressed copy of the depth image with ``republish``, as a camera driver would, on ``/camera/depth/image_c/compressedDepth``:
+
 .. code-block:: console
 
-   $ ros2 run depth_image_proc point_cloud_xyz_node --ros-args -p depth_image_transport:=compressedDepth
+   $ ros2 run image_transport republish --ros-args -p in_transport:=raw -p out_transport:=compressedDepth \
+       -r in:=/camera/depth/image -r out:=/camera/depth/image_c
+
+and compute the point cloud from it:
+
+.. code-block:: console
+
+   $ ros2 run depth_image_proc point_cloud_xyz_node --ros-args -p depth_image_transport:=compressedDepth \
+       -r image_rect:=/camera/depth/image_c -r points:=/camera/depth/points
+
+The camera info is ``/camera/depth/camera_info``, next to ``/camera/depth/image_c``, so it needs no remapping.
+Each compressed depth image is about 110 KB, instead of 1.2 MB.
 
 ``ConvertMetricNode``, ``CropForemostNode`` and ``DisparityNode`` only have an ``image_transport`` parameter, used for their depth image.
 
