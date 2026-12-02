@@ -195,7 +195,7 @@ bool ImageSaverNode::callbackStartSave(
   (void)request;
   RCLCPP_INFO(this->get_logger(), "Received start saving request");
   start_time_ = this->now();
-  end_time_ = rclcpp::Time(0);
+  end_time_.reset();
 
   response->success = true;
   return true;
@@ -212,6 +212,22 @@ bool ImageSaverNode::callbackEndSave(
   end_time_ = this->now();
 
   response->success = true;
+  return true;
+}
+
+bool ImageSaverNode::isBetweenStartAndEnd(const builtin_interfaces::msg::Time & stamp) const
+{
+  if (!start_time_) {
+    return false;  // start has not been called
+  }
+  // Compare in the clock type of the node: comparing different clock types throws
+  const rclcpp::Time time(stamp, start_time_->get_clock_type());
+  if (time < *start_time_) {
+    return false;  // wait for message which comes after start_time
+  }
+  if (end_time_ && time > *end_time_) {
+    return false;  // skip message which comes after end_time
+  }
   return true;
 }
 
@@ -233,14 +249,10 @@ void ImageSaverNode::callbackWithoutCameraInfo(
   //  1. request by service.
   //  2. request by topic about start and end.
   //  3. flag 'save_all_image'.
-  if (!save_image_service_ && request_start_end_) {
-    if (start_time_ == rclcpp::Time(0)) {
-      return;
-    } else if (start_time_ > image_msg->header.stamp) {
-      return;  // wait for message which comes after start_time
-    } else if ((end_time_ != rclcpp::Time(0)) && (end_time_ < image_msg->header.stamp)) {
-      return;  // skip message which comes after end_time
-    }
+  if (!save_image_service_ && request_start_end_ &&
+    !isBetweenStartAndEnd(image_msg->header.stamp))
+  {
+    return;
   }
 
   // save the image
@@ -258,14 +270,10 @@ void ImageSaverNode::callbackWithCameraInfo(
 {
   has_camera_info_ = true;
 
-  if (!save_image_service_ && request_start_end_) {
-    if (start_time_ == rclcpp::Time(0)) {
-      return;
-    } else if (start_time_ > image_msg->header.stamp) {
-      return;  // wait for message which comes after start_time
-    } else if ((end_time_ != rclcpp::Time(0)) && (end_time_ < image_msg->header.stamp)) {
-      return;  // skip message which comes after end_time
-    }
+  if (!save_image_service_ && request_start_end_ &&
+    !isBetweenStartAndEnd(image_msg->header.stamp))
+  {
+    return;
   }
 
   // save the image
