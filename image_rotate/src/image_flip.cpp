@@ -32,6 +32,7 @@
 #include "image_rotate/image_flip.hpp"
 
 #include <numbers>
+#include <array>
 #include <vector>
 #include <string>
 #include <memory>
@@ -39,6 +40,130 @@
 
 namespace image_rotate
 {
+
+namespace
+{
+
+using Mat3 = std::array<std::array<double, 3>, 3>;
+
+Mat3 multiply(const Mat3 & a, const Mat3 & b)
+{
+  Mat3 c{};
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      for (int k = 0; k < 3; ++k) {
+        c[i][j] += a[i][k] * b[k][j];
+      }
+    }
+  }
+  return c;
+}
+
+Mat3 transpose(const Mat3 & a)
+{
+  Mat3 t{};
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      t[i][j] = a[j][i];
+    }
+  }
+  return t;
+}
+
+/// Camera info of an image rotated by steps x 90 degrees counter-clockwise.
+/**
+ * pixel_map maps the pixels of the image to the pixels of the rotated image, and rotation the
+ * camera frame to the rotated frame (the inverse of the published transform), so that
+ * K' = pixel_map * K * rotation^T.
+ */
+sensor_msgs::msg::CameraInfo rotateCameraInfo(
+  const sensor_msgs::msg::CameraInfo & info, int steps)
+{
+  sensor_msgs::msg::CameraInfo out = info;
+  steps = ((steps % 4) + 4) % 4;
+  if (steps == 0) {
+    return out;
+  }
+
+  // Full resolution size, the one of the calibration
+  const double w = info.width;
+  const double h = info.height;
+  Mat3 pixel_map;
+  Mat3 rotation;
+  if (steps == 1) {  // x' = y, y' = w - 1 - x
+    pixel_map = {{{0, 1, 0}, {-1, 0, w - 1}, {0, 0, 1}}};
+    rotation = {{{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}};
+  } else if (steps == 2) {  // x' = w - 1 - x, y' = h - 1 - y
+    pixel_map = {{{-1, 0, w - 1}, {0, -1, h - 1}, {0, 0, 1}}};
+    rotation = {{{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}}};
+  } else {  // x' = h - 1 - y, y' = x
+    pixel_map = {{{0, -1, h - 1}, {1, 0, 0}, {0, 0, 1}}};
+    rotation = {{{0, -1, 0}, {1, 0, 0}, {0, 0, 1}}};
+  }
+  const Mat3 rotation_t = transpose(rotation);
+
+  Mat3 k, r, p3;
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      k[i][j] = info.k[3 * i + j];
+      r[i][j] = info.r[3 * i + j];
+      p3[i][j] = info.p[4 * i + j];
+    }
+  }
+  k = multiply(multiply(pixel_map, k), rotation_t);
+  r = multiply(multiply(rotation, r), rotation_t);
+  p3 = multiply(multiply(pixel_map, p3), rotation_t);
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      out.k[3 * i + j] = k[i][j];
+      out.r[3 * i + j] = r[i][j];
+      out.p[4 * i + j] = p3[i][j];
+    }
+    // Last column of P (stereo baseline): only the pixel map applies
+    out.p[4 * i + 3] = 0.0;
+    for (int j = 0; j < 3; ++j) {
+      out.p[4 * i + 3] += pixel_map[i][j] * info.p[4 * j + 3];
+    }
+  }
+
+  // Tangential distortion (p1, p2): (p2, p1) rotates like (x, y). Radial terms do not change.
+  if ((info.distortion_model == "plumb_bob" || info.distortion_model == "rational_polynomial") &&
+    info.d.size() >= 4)
+  {
+    const double p1 = info.d[2];
+    const double p2 = info.d[3];
+    out.d[3] = rotation[0][0] * p2 + rotation[0][1] * p1;
+    out.d[2] = rotation[1][0] * p2 + rotation[1][1] * p1;
+  }
+
+  // Size, binning and region of interest
+  const auto & roi = info.roi;
+  if (steps == 2) {
+    if (roi.width > 0 && roi.height > 0) {
+      out.roi.x_offset = info.width - (roi.x_offset + roi.width);
+      out.roi.y_offset = info.height - (roi.y_offset + roi.height);
+    }
+  } else {
+    out.width = info.height;
+    out.height = info.width;
+    out.binning_x = info.binning_y;
+    out.binning_y = info.binning_x;
+    out.roi.width = roi.height;
+    out.roi.height = roi.width;
+    if (roi.width > 0 && roi.height > 0) {
+      if (steps == 1) {
+        out.roi.x_offset = roi.y_offset;
+        out.roi.y_offset = info.width - (roi.x_offset + roi.width);
+      } else {
+        out.roi.x_offset = info.height - (roi.y_offset + roi.height);
+        out.roi.y_offset = roi.x_offset;
+      }
+    }
+  }
+  return out;
+}
+
+}  // namespace
 
 ImageFlipNode::ImageFlipNode(rclcpp::NodeOptions options)
 : Node("ImageFlipNode", options)
@@ -140,10 +265,14 @@ void ImageFlipNode::do_work(
     out_img->header.frame_id = transform_.child_frame_id;
 
     if (cam_pub_) {
-      sensor_msgs::msg::CameraInfo::SharedPtr out_info(new sensor_msgs::msg::CameraInfo(*cam_info));
+      auto out_info = std::make_shared<sensor_msgs::msg::CameraInfo>(
+        rotateCameraInfo(*cam_info, config_.rotation_steps));
       out_info->header.frame_id = out_img->header.frame_id;
-      out_info->height = out_img->height;
-      out_info->width = out_img->width;
+      if (out_info->width == 0 || out_info->height == 0) {
+        // Not calibrated: at least give the size of the rotated image
+        out_info->height = out_img->height;
+        out_info->width = out_img->width;
+      }
       cam_pub_.publish(out_img, out_info);
     } else {
       img_pub_.publish(out_img);
