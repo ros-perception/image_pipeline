@@ -41,9 +41,11 @@
 namespace depth_image_proc
 {
 
+/// Converts a depth image between 16UC1 in millimeters and 32FC1 in meters.
 class ConvertMetricNode : public rclcpp::Node
 {
 public:
+  /// Create the node. It subscribes to its inputs only when its output has subscribers.
   DEPTH_IMAGE_PROC_PUBLIC explicit ConvertMetricNode(const rclcpp::NodeOptions & options);
 
 private:
