@@ -3,254 +3,199 @@
 Choosing Good Stereo Parameters
 ===============================
 
-.. contents:: Table of Contents
+This tutorial tunes the parameters of ``DisparityNode`` to get a good disparity image: dense, with few holes on the objects of interest, and clean, without noise.
+It continues :ref:`first-tutorial`: the pipeline is running, the bag is playing in a loop, and ``stereo_view`` shows the disparity image.
+
+The images below were all computed on the same frame of the bag, so they can be compared.
+While the bag plays, the bottle and the table rotate, and your images will change a little.
+
+.. contents::
    :local:
-   :depth: 2
+   :depth: 1
 
-Overview
---------
+How the matching works
+----------------------
 
-The ``stereo_image_proc.launch.py`` launch file provides a complete example for stereo image processing.
-It performs rectification and de-mosaicing of raw stereo camera image pairs.
-It also generates disparity images and point clouds.
+``DisparityNode`` uses block matching.
+For each pixel of the left image, it takes a small window around it, the correlation window, and searches the same row of the right image for the most similar window.
+The distance, in pixels, between the two windows is the disparity.
+Close points have a large disparity, far points a small one.
 
-Preliminaries
--------------
+The search covers the disparities from ``min_disparity`` to ``min_disparity + disparity_range - 1``.
+This range defines the *horopter*, the range of depths that the matcher can see.
+Points outside of it are not found.
 
-We will use the stereo camera data recorded in [TODO] for this tutorial.
-First, we need to identify the stereo namespace by checking what topics are available in the bag.
+Then filters remove the doubtful matches: matches with too little texture (``texture_threshold``), matches not much better than the second best (``uniqueness_ratio``), and small isolated regions (``speckle_size`` and ``speckle_range``).
 
-.. code-block:: bash
-
-   $ ros2 bag info rotating_detergent_1_6
-
-   Files:             rotating_detergent_1_6_qos__tmp.db3
-   Bag size:          257.0 MiB
-   Storage id:        sqlite3
-   ROS Distro:        rosbags
-   Duration:          29.721329000s
-   Start:             Mar  3 2010 00:45:01.229504000 (1267573501.229504000)
-   End:               Mar  3 2010 00:45:30.950833000 (1267573530.950833000)
-   Messages:          1748
-   Topic information: Topic: /narrow_stereo_textured/left/camera_info | Type: sensor_msgs/msg/CameraInfo | Count: 437 | Serialization Format: cdr
-                      Topic: /narrow_stereo_textured/left/image_color | Type: sensor_msgs/msg/Image | Count: 437 | Serialization Format: cdr
-                      Topic: /narrow_stereo_textured/right/camera_info | Type: sensor_msgs/msg/CameraInfo | Count: 437 | Serialization Format: cdr
-                      Topic: /narrow_stereo_textured/right/image_color | Type: sensor_msgs/msg/Image | Count: 437 | Serialization Format: cdr
-   Services:          0
-   Service information:
-   Actions:           0
-   Action information:
-
-Alternatively, you can use the ``rqt_bag`` GUI tool for a visual exploration:
-
-.. code-block:: bash
-
-   $ rqt_bag rotating_detergent_1_6.bag
-
-.. image:: images/rqt_bag_stereo.png
-   :alt: rqt_bag stereo camera topics
-
-For this example, our stereo namespace is ``narrow_stereo_textured``.
-This particular bag contains images of a detergent bottle rotating on a pan-tilt table.
-The data comes from the narrow stereo camera on a PR2 robot with the textured light projector enabled.
-The projector adds texture to the scene, which helps stereo correlation.
-Without this artificial texture, stereo correlation would fail on blank regions like walls and tabletops.
-
-
-Start the stereo processing node
---------------------------------
-
-Launch ``stereo_image_proc`` in the ``narrow_stereo_textured`` namespace.
-It will automatically connect to the camera topics:
-
-.. code-block:: bash
-
-   ros2 launch stereo_image_proc stereo_image_proc.launch.py namespace:=narrow_stereo_textured
-
-Now launch the dynamic reconfigure GUI to adjust parameters in real-time:
-
-.. code-block:: bash
-
-   ros2 run rqt_reconfigure rqt_reconfigure
-
-In the drop-down menu, select ``/narrow_stereo_textured/disparity_node``. 
-
-.. image:: images/rqt_reconfigure.png
-   :alt: rqt_reconfigure stereo camera node
-
-What do those parameters mean?
-------------------------------
-
-In the disparity image, color encodes distance.
-Warmer colors (red) represent objects closer to the camera.
-Cooler colors (blue) represent objects farther away.
-Black pixels are *unmatched* regions where the matcher could not find a confident correspondence.
-The goal of tuning is to achieve an image that is **dense** (few black holes on surfaces of interest) and **clean** (free of speckle noise and false matches) while preserving real detail.
-
-Tuning the parameters
----------------------
-
-Change one parameter at a time and observe the effect on the disparity image.
-A recommended tuning order is: (1) pick the algorithm, (2) get the object inside the search range, (3) sharpen the window size, and (4) suppress noise.
-
-**stereo_algorithm** *(0 = Block Matching, 1 = Semi-Global Block Matching)*
-    Block Matching (BM) is fast and is the default algorithm.
-    Semi-Global Block Matching (SGBM) is slower but produces denser, smoother results.
-    SGBM performs especially well on weakly textured surfaces.
-    Start with BM and switch to SGBM if BM leaves too many holes in the disparity image.
-
-**disparity_range** *(default 64; multiple of 16)*
-    This parameter defines the number of disparities searched by the matcher.
-    Together with ``min_disparity``, it defines the *horopter* (visible depth range).
-    Objects whose disparity falls outside this range appear as black pixels.
-    Increase the range until your closest object of interest is matched.
-    Wider ranges require more CPU, so use the smallest value that covers your scene.
-
-**min_disparity** *(default 0)*
-    This parameter sets the starting point for the disparity search.
-    It effectively shifts the visible depth range nearer or farther from the camera.
-    Raise it to bring very close objects (with large disparity) into range.
-    Lower it (it can be negative) to focus on farther scenes.
-    Always tune this parameter together with ``disparity_range``.
-
-**correlation_window_size** *(default 15; odd, BM and SGBM)*
-    This parameter controls the width of the Sum of Absolute Differences (SAD) matching window.
-    Larger windows produce smoother, denser disparity maps but blur fine details and object edges.
-    Smaller windows preserve detail but produce noisier results and leave more holes.
-    Typical useful values are odd numbers ranging from 9 to 21.
-
-**prefilter_size / prefilter_cap** *(BM)*
-    Pre-filtering normalizes brightness and texture before matching.
-    This makes the matcher robust to lighting differences between the two cameras.
-    ``prefilter_cap`` (default 31) bounds the normalized pixel values.
-    ``prefilter_size`` (default 9, odd) defines the normalization window size.
-    The default values are usually adequate.
-    Adjust ``prefilter_cap`` only if one image is significantly brighter than the other.
-
-**uniqueness_ratio** *(default 15.0, BM and SGBM)*
-    A match is accepted only if the best match is better than the second-best by this margin (in percent).
-    Increasing this value removes ambiguous matches, reducing noise but decreasing density.
-    Decreasing this value fills more pixels but admits more false matches.
-
-**texture_threshold** *(default 10, BM only)*
-    This parameter rejects matches in low-texture regions where the SAD response is too weak to be reliable.
-    It filters out matches in blank walls, sky, and other featureless regions.
-    Raise it to drop noisy matches on featureless surfaces.
-    Lower it to keep more matches in weakly textured areas.
-
-**speckle_size / speckle_range** *(default 100 / 4)*
-    This is a post-filter that removes small, isolated "speckle" blobs of disparity.
-    These blobs are typical mismatch noise that differs from surrounding disparities.
-    ``speckle_size`` sets the largest blob size (in pixels) that will be removed.
-    ``speckle_range`` controls how much disparity variation is tolerated within a blob.
-    Increase ``speckle_size`` to remove more noise.
-    If real thin structures are being erased, reduce ``speckle_size``.
-
-
-Start bag playback
-------------------
-
-.. code-block:: bash
-
-   ros2 bag play --loop ~/Downloads/rotating_detergent_1_6
-
-This command plays the bag at one-tenth speed, giving you time to adjust parameters.
-All running nodes are stateless with respect to time, so you can replay the bag as needed.
-You should now see disparity data in your stereo visualization and/or RViz. 
-
-Visualize the disparity and stereo images
+Change the parameters while the node runs
 -----------------------------------------
 
-To view the disparity image, you can use ``stereo_view`` from the ``image_view`` package:
+All the matching parameters can be changed while the node runs.
+Run ``rqt_reconfigure``, and select ``disparity_node`` under ``narrow_stereo_textured``:
 
-.. code-block:: bash
+.. code-block:: console
 
-   ros2 run image_view stereo_view --ros-args -r stereo:=narrow_stereo_textured -r image:=image_rect_color
+   $ ros2 run rqt_reconfigure rqt_reconfigure
 
-What's this junk on the tabletop?
----------------------------------
+.. image:: images/rqt_reconfigure.png
+   :alt: rqt_reconfigure showing the parameters of disparity_node
 
-You should notice lots of little disparity blobs at apparently random depths where the table and detergent should be. 
+You can also use ``ros2 param set``, as in the rest of this tutorial.
+Change one parameter at a time, and look at the effect on the disparity image.
+
+1. Remove the speckles
+----------------------
+
+With the default parameters, there are small blobs of random disparity where the table and the bottle should be:
 
 .. image:: images/speckles.png
-   :alt: Speckle noise in disparity image
+   :alt: disparity image with speckles on the table
+   :width: 60%
 
-Block-based matchers often produce "speckles" near object boundaries.
-At boundaries, the matching window catches the foreground on one side and the background on the other.
-In this scene, the matcher is also finding small spurious matches in the projected texture on the table.
+These *speckles* are false matches.
+Block matching often makes them near the edges of objects, where the correlation window sees the object on one side and the background on the other.
+Here, the matcher also finds small false matches in the texture projected on the table.
 
-To remove these artifacts, apply a speckle filter controlled by ``speckle_size`` and ``speckle_range``.
-``speckle_size`` sets the threshold (in pixels) below which a disparity blob is dismissed as "speckle".
-``speckle_range`` controls how close disparities must be to be considered part of the same blob.
-In this scene, objects are relatively large, so we can increase ``speckle_size`` to 1000 pixels. 
+The speckle filter removes regions of similar disparity smaller than ``speckle_size`` pixels.
+Two neighbor pixels are in the same region if their disparities differ by at most ``speckle_range``.
+The objects of this scene are large, so raise ``speckle_size`` from 100 to 1000 pixels, the maximum:
 
+.. code-block:: console
 
-But where are the table and object?
------------------------------------
+   $ ros2 param set /narrow_stereo_textured/disparity_node speckle_size 1000
 
 .. image:: images/table_object.png
-   :alt: Disparity image with speckle filter applied
+   :alt: disparity image without speckles
+   :width: 60%
 
-At this point, we have a nice depth gradient for the wall behind the pan-tilt table.
-However, there is a gaping hole in the disparity image where the table and detergent should be.
-What is causing this problem?
+The speckles are gone.
+If thin objects disappear too, lower ``speckle_size``.
 
-The table is too close to the camera for the stereo block matcher to detect it with the current settings.
-This is due to how block matching works.
-For each pixel in the left image, the matcher slides a window across a range of pixels in the corresponding row of the right image.
-It searches for the most similar region.
-The search range is determined by two parameters:
+2. Find the table and the bottle
+--------------------------------
 
-- ``disparity_range``: Controls how many pixels to slide the window over.
-  A larger value expands the visible depth range but requires more computation.
-- ``min_disparity``: Controls the offset from the left pixel's x-position where the search begins. 
+The wall behind the table has a nice gradient of disparity, but there is a large hole where the table and the bottle should be.
+They are too close to the camera: their disparity is larger than 63, the end of the default range ``[0, 63]``.
 
-The block matcher returns disparities in the range ``[min_disparity, min_disparity + disparity_range)``.
-Since depth is inversely proportional to disparity, these parameters define the horopter (the 3D volume covered by the search).
-Objects outside the horopter are invisible to the algorithm.
+Double ``disparity_range`` to 128, so that the range becomes ``[0, 127]``:
 
-In this case, the disparity search range is ``[0, 64)``.
-The table has disparities greater than 64, placing it outside the horopter.
-Increasing ``disparity_range`` to 128 expands the horopter to include the table. 
+.. code-block:: console
+
+   $ ros2 param set /narrow_stereo_textured/disparity_node disparity_range 128
 
 .. image:: images/disparity_range_128.png
-   :alt: Disparity image with disparity_range set to 128
+   :alt: disparity image with disparity_range set to 128
+   :width: 60%
 
-Notice the blank area to the left of the detergent bottle.
-This area is visible to the left camera but occluded by the bottle in the right camera.
-The empty left margin of the disparity image has doubled in size, which is also related to ``disparity_range``.
+The table and the bottle are found.
+The colors are scaled to the new range, so the wall is now blue.
 
-``min_disparity`` is normally set to zero, allowing the block matcher to see out to infinity.
-If your stereo cameras are verged (inclined towards each other), you may have negative disparities.
-In this case, you could set ``min_disparity`` to a negative value.
-If you want to detect objects very close to the camera (disparity > 128), set ``min_disparity`` to a positive value.
-This shifts the horopter towards the camera, sacrificing far-field depth perception for near-field accuracy.
+Two other things changed:
 
-As an example, reduce ``disparity_range`` to 96 and incrementally increase ``min_disparity``.
-Around ``min_disparity = 50``, you should see the table and detergent fade into view while the wall behind them fades out. 
+* The gray band on the left of the image is twice as large.
+  The leftmost pixels of the left image cannot be searched over the whole range, because the matching window would leave the right image.
+  This band is a little wider than ``min_disparity + disparity_range`` pixels.
+* There is a gray area on the left of the bottle.
+  This part of the table is seen by the left camera, but hidden by the bottle for the right camera, so it cannot be matched.
 
-.. image:: images/disparity_min_50.jpg
-   :alt: Disparity image with min_disparity set to 50
+``disparity_range`` must be a multiple of 16.
+A larger range sees closer objects, but takes more time: use the smallest range that covers your scene.
 
-Other parameters
-----------------
-The parameters below are less commonly adjusted.
-However, they are documented for completeness:
+3. Move the range with min_disparity
+------------------------------------
 
-``correlation_window_size`` controls the size of the sliding SAD (Sum of Absolute Differences) window.
-This window is used to find matching points between the left and right images.
-Larger window sizes smooth over small gaps in the disparity image but smear object boundaries.
-The default value (15x15) is usually adequate.
-For comparison, the disparity image below used ``correlation_window_size = 9`` and has more gaps: 
+``min_disparity`` moves the range.
+It is normally 0, to see as far as possible: a disparity of 0 is a point at infinity.
+
+* To see objects even closer to the camera, raise it. This moves the horopter toward the camera, at the cost of far objects.
+* If the cameras are *verged*, inclined toward each other, far points have a negative disparity. Use a negative value to see them.
+
+For example, set ``disparity_range`` to 96, and raise ``min_disparity`` step by step:
+
+.. code-block:: console
+
+   $ ros2 param set /narrow_stereo_textured/disparity_node disparity_range 96
+   $ ros2 param set /narrow_stereo_textured/disparity_node min_disparity 50
+
+The disparity of the wall is about 51.
+With ``min_disparity`` 50, it is at the far end of the range, in dark red.
+Raise ``min_disparity`` to 60, for the range ``[60, 155]``:
+
+.. code-block:: console
+
+   $ ros2 param set /narrow_stereo_textured/disparity_node min_disparity 60
+
+.. image:: images/disparity_min_60.png
+   :alt: disparity image with min_disparity set to 60
+   :width: 60%
+
+The wall is now out of range and disappears, while the table and the bottle are still found.
+The gray band on the left grew again, to the new ``min_disparity + disparity_range``.
+
+Set the range back before going on:
+
+.. code-block:: console
+
+   $ ros2 param set /narrow_stereo_textured/disparity_node min_disparity 0
+   $ ros2 param set /narrow_stereo_textured/disparity_node disparity_range 128
+
+4. Other parameters
+-------------------
+
+The other parameters are changed less often.
+
+``correlation_window_size`` is the size of the matching window, 15 by 15 pixels by default.
+A larger window fills small holes in the disparity image, but smears the edges of the objects.
+A smaller window keeps the details, but gives more holes and more noise.
+For example, with ``correlation_window_size`` set to 9:
+
+.. code-block:: console
+
+   $ ros2 param set /narrow_stereo_textured/disparity_node correlation_window_size 9
 
 .. image:: images/correlation_windows_9.png
-   :alt: Disparity image with correlation_window_size set to 9
+   :alt: disparity image with correlation_window_size set to 9
+   :width: 60%
 
+``texture_threshold`` rejects windows with too little texture, like blank walls.
+Raise it to remove noisy matches on surfaces without texture, lower it to keep more matches on surfaces with little texture.
 
-``uniqueness_ratio`` controls another post-filtering step.
-If the best matching disparity is not sufficiently better than all other disparities in the search range, the pixel is filtered out.
-Try tweaking this if ``texture_threshold`` and speckle filtering still allow spurious matches to pass through.
+``uniqueness_ratio`` rejects a match if it is not better than the second best match by this margin, in percent.
+Raise it if ``texture_threshold`` and the speckle filter still let false matches through.
 
-``prefilter_size`` and ``prefilter_cap`` control the pre-filtering phase.
-This phase normalizes image brightness and enhances texture before block matching.
-You typically do not need to adjust these parameters. 
+``prefilter_size`` and ``prefilter_cap`` normalize the brightness of the images before the matching.
+This makes the matching robust to brightness differences between the two cameras.
+The defaults are usually fine.
+
+5. Semi-global block matching
+-----------------------------
+
+``stereo_algorithm`` 1 selects semi-global block matching (SGBM).
+It is slower than block matching, but it also takes into account the disparity of the neighbor pixels, and gives denser disparity images, in particular on surfaces with little texture.
+Here, with ``correlation_window_size`` back to 15 and ``disparity_range`` 128:
+
+.. code-block:: console
+
+   $ ros2 param set /narrow_stereo_textured/disparity_node correlation_window_size 15
+   $ ros2 param set /narrow_stereo_textured/disparity_node stereo_algorithm 1
+
+.. image:: images/disparity_sgbm.png
+   :alt: disparity image computed with semi-global block matching
+   :width: 60%
+
+SGBM has its own parameters: ``P1`` and ``P2`` control how smooth the disparity is, ``disp12_max_diff`` enables a left-right consistency check, and ``sgbm_mode`` selects a variant.
+``texture_threshold`` and ``prefilter_size`` are not used by SGBM.
+See :ref:`DisparityNode` for all the parameters.
+
+Keep the parameters
+-------------------
+
+Parameters changed at runtime are lost when the node stops.
+To keep them, pass them to the launch file:
+
+.. code-block:: console
+
+   $ ros2 launch stereo_image_proc stereo_image_proc.launch.py namespace:=narrow_stereo_textured \
+       speckle_size:=1000 disparity_range:=128
+
+or save them from ``rqt_reconfigure`` (the save button at the top of the parameters), or with ``ros2 param dump /narrow_stereo_textured/disparity_node``.
