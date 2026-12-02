@@ -77,7 +77,6 @@ ExtractImagesNode::ExtractImagesNode(const rclcpp::NodeOptions & options)
   // TransportHints does not actually declare the parameter
   this->declare_parameter<std::string>("image_transport", "raw");
   image_transport::TransportHints hints{*this};
-  std::string transport = this->get_parameter("transport").as_string();
 
   sub_ = image_transport::create_subscription(
     *this, topic,
@@ -90,7 +89,7 @@ ExtractImagesNode::ExtractImagesNode(const rclcpp::NodeOptions & options)
     RCLCPP_WARN(
       this->get_logger(), "extract_images: image has not been remapped! "
       "Typical command-line usage:\n\t$ ros2 run image_view extract_images "
-      "--ros-args -r image:=<image topic> -p transport:=<transport mode>");
+      "--ros-args -r image:=<image topic> -p image_transport:=<transport>");
   }
 
   this->declare_parameter<std::string>("filename_format", std::string("frame{:04}.jpg"));
