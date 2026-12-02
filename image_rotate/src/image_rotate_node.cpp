@@ -163,14 +163,15 @@ void ImageRotateNode::do_work(
     std::string target_frame_id = frameWithDefault(config_.target_frame_id, input_frame_from_msg);
     std::string source_frame_id = frameWithDefault(config_.source_frame_id, input_frame_from_msg);
 
-    // Transform the target vector into the image frame.
+    // Transform the target vector into the image frame: the transform goes from the frame of
+    // the vector (source frame of lookupTransform) to the image frame (target frame).
     target_vector_.header.stamp = msg->header.stamp;
     target_vector_.header.frame_id = target_frame_id;
     geometry_msgs::msg::Vector3Stamped target_vector_transformed;
     tf2::TimePoint tf2_time = tf2_ros::fromMsg(msg->header.stamp);
 
     geometry_msgs::msg::TransformStamped transform = tf_buffer_->lookupTransform(
-      target_frame_id, input_frame_id, tf2_time, tf2_time - prev_stamp_);
+      input_frame_id, target_frame_id, tf2_time, tf2_time - prev_stamp_);
     tf2::doTransform(target_vector_, target_vector_transformed, transform);
 
     // Transform the source vector into the image frame.
@@ -178,7 +179,7 @@ void ImageRotateNode::do_work(
     source_vector_.header.frame_id = source_frame_id;
     geometry_msgs::msg::Vector3Stamped source_vector_transformed;
     transform = tf_buffer_->lookupTransform(
-      source_frame_id, input_frame_id, tf2_time, tf2_time - prev_stamp_);
+      input_frame_id, source_frame_id, tf2_time, tf2_time - prev_stamp_);
     tf2::doTransform(source_vector_, source_vector_transformed, transform);
 
     // Calculate the angle of the rotation.
