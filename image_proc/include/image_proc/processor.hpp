@@ -40,15 +40,22 @@
 namespace image_proc
 {
 
+/// The images computed by Processor::process(). Only the requested ones are filled.
 struct ImageSet
 {
+  /// Encoding of #color and #rect_color: ``bgr8``, ``rgb8`` or ``mono8``.
   std::string color_encoding;
-  cv::Mat mono;
-  cv::Mat rect;
-  cv::Mat color;
-  cv::Mat rect_color;
+  cv::Mat mono;        ///< Monochrome, unrectified.
+  cv::Mat rect;        ///< Monochrome, rectified.
+  cv::Mat color;       ///< Color, unrectified.
+  cv::Mat rect_color;  ///< Color, rectified.
 };
 
+/// Debayers and rectifies a raw image in a single call, without any ROS communication.
+/**
+ * This is the library used by ``stereo_image_proc`` to process each camera of a stereo pair.
+ * Supported raw encodings are ``mono8``, ``bgr8``, ``rgb8`` and the 8-bit Bayer encodings.
+ */
 class Processor
 {
 public:
@@ -57,8 +64,10 @@ public:
   {
   }
 
+  /// OpenCV interpolation used for rectification (``cv::INTER_LINEAR`` by default).
   int interpolation_;
 
+  /// Flags to select the images to compute in process().
   enum
   {
     MONO       = 1 << 0,
@@ -68,7 +77,16 @@ public:
     ALL = MONO | RECT | COLOR | RECT_COLOR
   };
 
-  bool process(
+  /// Compute the images selected by \p flags from \p raw_image.
+  /**
+   * \param raw_image The raw image from the camera.
+   * \param model The camera model, used for rectification. It must be initialized from the
+   *   camera info of \p raw_image when RECT or RECT_COLOR is requested.
+   * \param output The computed images.
+   * \param flags A combination of MONO, RECT, COLOR and RECT_COLOR.
+   * \return false if the encoding of \p raw_image is not supported.
+   */
+  [[nodiscard]] bool process(
     const sensor_msgs::msg::Image::ConstSharedPtr & raw_image,
     const image_geometry::PinholeCameraModel & model,
     ImageSet & output, int flags = ALL) const;

@@ -2,22 +2,16 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>image_publisher</name>
-  <version>8.0.0</version>
-  <description>
-
-      Contains a node publish an image stream from single image file
-      or avi motion file.
-
-  </description>
+  <version>8.0.2</version>
+  <description>Publishes an image file, a video file or a camera device as a ROS 2 image topic.</description>
 
   <maintainer email="vincent.rabaud@gmail.com">Vincent Rabaud</maintainer>
-  <maintainer email="whitleysoftwareservices@gmail.com">Joshua Whitley</maintainer>
   <maintainer email="chris.ye@intel.com">Chris Ye</maintainer>
   <maintainer email="jacob@openrobotics.org">Jacob Perron</maintainer>
   <maintainer email="mfergs7@gmail.com">Michael Ferguson</maintainer>
 
   <license>BSD</license>
-  <url type="website">https://index.ros.org/p/image_publisher/</url>
+  <url type="website">https://docs.ros.org/en/rolling/p/image_publisher/</url>
   <url type="bugtracker">https://github.com/ros-perception/image_pipeline/issues</url>
   <url type="repository">https://github.com/ros-perception/image_pipeline</url>
   <author>Kei Okada</author>
@@ -36,5 +30,6 @@
 
   <export>
     <build_type>ament_cmake</build_type>
+    <rosdoc2>rosdoc2.yaml</rosdoc2>
   </export>
 </package>

@@ -44,9 +44,15 @@
 namespace image_proc
 {
 
+/// Detects an ArUco marker and publishes its pose in the camera frame.
+/**
+ * Subscribes to ``image`` and ``camera_info`` and publishes ``tracked_pose``.
+ * Also available as the ``track_marker_node`` executable.
+ */
 class TrackMarkerNode : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and create the ``tracked_pose`` publisher.
   explicit TrackMarkerNode(const rclcpp::NodeOptions &);
 
 private:

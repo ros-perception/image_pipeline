@@ -315,7 +315,7 @@ public:
   /// @param output The computed images, disparity image and point clouds.
   /// @param flags Outputs to compute, a combination of the flags above.
   /// @return False if the images could not be processed.
-  bool process(
+  [[nodiscard]] bool process(
     const sensor_msgs::msg::Image::ConstSharedPtr & left_raw,
     const sensor_msgs::msg::Image::ConstSharedPtr & right_raw,
     const image_geometry::StereoCameraModel & model,

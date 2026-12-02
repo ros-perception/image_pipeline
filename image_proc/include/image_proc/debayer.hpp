@@ -38,10 +38,16 @@
 namespace image_proc
 {
 
+/// Converts a raw image (Bayer, YUV422, color or mono) to a monochrome and a color image.
+/**
+ * Subscribes to ``image_raw`` and publishes ``image_mono`` and ``image_color``.
+ * Also available as the ``debayer_node`` executable.
+ */
 class DebayerNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and create the ``image_mono`` and ``image_color`` publishers.
   explicit DebayerNode(const rclcpp::NodeOptions &);
 
 private:
