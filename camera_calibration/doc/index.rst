@@ -55,12 +55,36 @@ Its size is given by the number of *interior corners* in each direction, not the
 * Measure the squares after printing: the printer may have scaled the checkerboard.
 * Leave a white border around the checkerboard: OpenCV needs it to detect the checkerboard.
 
-``cameracalibrator`` also supports circle grids (``--pattern circles`` or ``acircles``) and ChArUco boards (``--pattern charuco``, with ``--charuco_marker_size`` and ``--aruco_dict``).
 Several targets of different sizes can be used at the same time: give one ``--size`` and one ``--square`` per target.
 
 Without ``--size`` and ``--square``, ``cameracalibrator`` looks for an 8x6 checkerboard with 108 mm squares.
 
-3. Where the calibration goes
+Other targets are selected with ``--pattern``:
+
+* ``--pattern circles``: a grid of black circles on white. ``--size`` is the number of circles in each direction, for example ``7x6``, and ``--square`` the distance between the centers of two neighbor circles.
+* ``--pattern acircles``: an asymmetric grid of circles, where every other row is shifted by half a column, as in the OpenCV calibration patterns.
+  ``--size`` is the number of circles per row and the number of rows, for example ``4x11``.
+  ``--square`` is the distance between two consecutive rows, which is half the distance between two circles of the same row.
+* ``--pattern charuco``: a ChArUco board, a checkerboard with ArUco markers in its white squares. ``--size`` is the number of *squares* in each direction, for example ``9x7``, ``--square`` their side, ``--charuco_marker_size`` the side of the markers, and ``--aruco_dict`` their dictionary, for example ``5x5_250``.
+  ChArUco boards are detected even when they are partly out of the image.
+  See :ref:`known-issues`: the calibration currently fails with ChArUco boards.
+
+.. _fisheye-cameras:
+
+3. Fisheye cameras
+------------------
+
+For a fisheye camera, set the **Camera type** slider of the calibration window to 1 before clicking **CALIBRATE**, and add ``--fisheye-recompute-extrinsicsts`` to the options:
+
+.. code-block:: console
+
+   $ ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 --fisheye-recompute-extrinsicsts --ros-args \
+       -r image:=/my_camera/image_raw -r camera/set_camera_info:=/my_camera/set_camera_info
+
+Without ``--fisheye-recompute-extrinsicsts``, the OpenCV fisheye calibration does not converge, and gives wrong distortion coefficients, without any error.
+The calibration has 4 distortion coefficients, and the distortion model of the ``camera_info`` is ``equidistant``.
+
+4. Where the calibration goes
 -----------------------------
 
 ``cameracalibrator`` gives the calibration in three ways:
@@ -79,9 +103,15 @@ See `the camera_info documentation <https://docs.ros.org/en/rolling/p/image_pipe
 
 .. _known-issues:
 
-4. Known issues
+5. Known issues
 ---------------
 
+* **The calibration fails with ChArUco boards** when **CALIBRATE** is clicked, with ``AttributeError: 'cv2.aruco.CharucoBoard' object has no attribute 'chessboardCorners'``, with OpenCV 4.8 and later.
+  The detection works, but nothing is calibrated.
+  Besides, ChArUco boards only work with monocular pinhole cameras: stereo cameras fail, fisheye cameras raise ``NotImplementedError``, and the calibration options like ``--k-coefficients`` are ignored.
+* **The stereo calibration of fisheye cameras gives a wrong projection matrix P.**
+  The intrinsics, the distortion and the baseline are right, but the rotation ``R`` is applied a second time in ``P``.
+  The epipolar error shown after the calibration is about 0.5 pixels instead of 0.05 with a pinhole camera, and the stereo measurements based on the ``camera_info`` are wrong: ``cameracheck`` measures squares about 30% too small.
 * **cameracheck crashes with a monocular camera** on the first image where it finds the checkerboard, with ``AttributeError: module 'numpy' has no attribute 'product'``.
   ``numpy.product`` was removed in NumPy 2.
   The stereo mode works.

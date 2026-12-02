@@ -59,7 +59,7 @@ After the calibration, the window shows the rectified images, and the sidebar sh
 
 Under the images, two sliders:
 
-* **Camera type**: 0 for a pinhole camera, 1 for a fisheye camera. Set it before clicking **CALIBRATE**.
+* **Camera type**: 0 for a pinhole camera, 1 for a fisheye camera. Set it before clicking **CALIBRATE**, after the first image is shown. See :ref:`fisheye-cameras`.
 * **scale**: after the calibration, the scale of the rectified images, from 0 to 100.
   At 0, the rectified image only contains valid pixels, and some pixels of the camera are cut out.
   At 100, it contains all the pixels of the camera, with black borders where the rectified image has no pixels.
@@ -150,6 +150,7 @@ Some details that the help does not give:
 * ``--disable_calib_cb_fast_check``: despite its help, this option *disables* the ``CALIB_CB_FAST_CHECK`` flag, which is used by default. The fast check quickly rejects images without a checkerboard.
 * ``--max-chessboard-speed``: in pixels per frame. Moving checkerboards blur the images, especially with rolling shutter cameras.
 * ``--k-coefficients``: with more than 3 coefficients, the distortion model is ``rational_polynomial``.
+* ``--fisheye-recompute-extrinsicsts``: needed for fisheye cameras, see :ref:`fisheye-cameras`.
 
 .. _cameracheck:
 
