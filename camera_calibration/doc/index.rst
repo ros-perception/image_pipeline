@@ -1,137 +1,91 @@
-Overview
-========
+camera_calibration
+==================
 
-This package uses OpenCV camera calibration, described
-`here <https://docs.opencv.org/4.5.4/d9/d0c/group__calib3d.html>`_.
-For detailed information on the parameters produced by the calibration, see this
-`description <http://docs.ros.org/en/rolling/p/image_pipeline/camera_info.html>`_.
+``camera_calibration`` calibrates monocular and stereo cameras with a checkerboard.
+It computes the intrinsics of each camera (the focal lengths, the principal point and the lens distortion) and, for a stereo camera, the position of the two cameras relative to each other.
+The result is the ``camera_info`` of each camera, which `image_proc <https://docs.ros.org/en/rolling/p/image_proc/>`_ and `stereo_image_proc <https://docs.ros.org/en/rolling/p/stereo_image_proc/>`_ need to rectify the images.
+It uses the `OpenCV camera calibration <https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html>`_.
 
-The code API listed for this package is for convenience only.
-This package has no supported code API.
+For a camera that publishes ``/my_camera/image_raw`` and provides the ``/my_camera/set_camera_info`` service, with an 8x6 checkerboard of 108 mm squares:
 
-For pinhole type cameras this package names the distortion model as **plumb_bob**
-or **rational_polynomial**, depending on number of parameters used. For fisheye
-type cameras this package uses the **equidistant** distortion model.
+.. code-block:: console
 
-Tutorials
----------
-There are tutorials on how to run the calibration tool for monocular and
-stereo cameras.
+   $ ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 --ros-args \
+       -r image:=/my_camera/image_raw -r camera/set_camera_info:=/my_camera/set_camera_info
 
-Camera Calibrator Usage
------------------------
-To run the ``cameracalibrator`` node for a monocular camera using an 8x6
-chessboard with 108mm squares:
+.. image:: images/mono_1.png
+   :alt: the calibration window, with a detected checkerboard and the CALIBRATE button enabled
 
-.. code-block:: bash
-
-   ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 image:=/my_camera/image camera:=/my_camera
-
-When you click on the **Save** button after a succesfull calibration,
-the data (calibration data and images used for calibration) will
-be written to ``/tmp/calibrationdata.tar.gz``.
-
-To run the ``cameracalibrator`` node for a stereo camera:
-
-.. code-block:: bash
-
-    ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 right:=/my_stereo/right/image_raw left:=/my_stereo/left/image_raw left_camera:=/my_stereo/left right_camera:=/my_stereo/right
-
-
-``cameracalibrator`` supports the following options:
-
-  Chessboard Options:
-    You must specify one or more chessboards as pairs of --size and
-    --square options.
-
-    -p PATTERN, --pattern=PATTERN
-                        calibration pattern to detect - 'chessboard',
-                        'circles', 'acircles'
-    -s SIZE, --size=SIZE
-                        chessboard size as NxM, counting interior corners
-                        (e.g. a standard chessboard is 7x7)
-    -q SQUARE, --square=SQUARE
-                        chessboard square size in meters
-
-  ROS Communication Options:
-    --approximate=APPROXIMATE
-                        allow specified slop (in seconds) when pairing images
-                        from unsynchronized stereo cameras
-    --no-service-check  disable check for set_camera_info services at startup
-    --queue-size=QUEUE_SIZE
-                        image queue size (default 1, set to 0 for unlimited)
-
-  Calibration Optimizer Options:
-    --fix-principal-point
-                        for pinhole, fix the principal point at the image
-                        center
-    --fix-aspect-ratio  for pinhole, enforce focal lengths (fx, fy) are equal
-    --zero-tangent-dist
-                        for pinhole, set tangential distortion coefficients
-                        (p1, p2) to zero
-    -k NUM_COEFFS, --k-coefficients=NUM_COEFFS
-                        for pinhole, number of radial distortion coefficients
-                        to use (up to 6, default 2)
-    --fisheye-recompute-extrinsicsts
-                        for fisheye, extrinsic will be recomputed after each
-                        iteration of intrinsic optimization
-    --fisheye-fix-skew  for fisheye, skew coefficient (alpha) is set to zero
-                        and stay zero
-    --fisheye-fix-principal-point
-                        for fisheye,fix the principal point at the image
-                        center
-    --fisheye-k-coefficients=NUM_COEFFS
-                        for fisheye, number of radial distortion coefficients
-                        to use fixing to zero the rest (up to 4, default 4)
-    --fisheye-check-conditions
-                        for fisheye, the functions will check validity of
-                        condition number
-    --disable_calib_cb_fast_check
-                        uses the CALIB_CB_FAST_CHECK flag for
-                        findChessboardCorners
-    --max-chessboard-speed=MAX_CHESSBOARD_SPEED
-                        Do not use samples where the calibration pattern is
-                        moving faster                      than this speed in
-                        px/frame. Set to eg. 0.5 for rolling shutter cameras.
-
-Unsynchronized Stereo
----------------------
-By default, the ``image_pipeline`` assumes that stereo cameras are triggered
-to capture images simultaneously, and that matching image pairs have identical
-timestamps. This is the ideal situation, but requires hardware support.
-
-If your stereo pairs are not (or inexactly) synchronized, enable approximate
-timestamp matching ``--approximate=0.01`` option. This permits a "slop" of
-0.01s between image pairs. If you still don't see a display window, or it
-is sporadically updated, try increasing the slop.
-
-Dual Checkerboards
-------------------
-It is possible to use multiple size checkerboards to calibrate a camera.
-
-To use multiple checkerboards, give multiple ``--size`` and ``--square``
-options for additional boards. Make sure the boards have different
-dimensions, so the calibration system can tell them apart.
-
-Camera Check
-------------
-To run the command-line utility to check the calibration of a monocular camera:
-
-.. code-block:: bash
-
-    ros2 run camera_calibration cameracheck --size 8x6 monocular:=/forearm image:=image_rect
-
-To run the command-line utility to check the calibration of a stereo camera:
-
-.. code-block:: bash
-
-    ros2 run camera_calibration cameracheck --size 8x6 stereo:=/wide_stereo image:=image_rect
+Follow :doc:`tutorial_mono` or :doc:`tutorial_stereo` to calibrate a camera step by step, and see :doc:`components` for all the options.
 
 .. toctree::
    :maxdepth: 2
 
    self
-   components
    tutorial_mono
    tutorial_stereo
+   components
    api
+   Package information </standards>
+
+1. Executables
+--------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Executable
+     - Description
+   * - :ref:`cameracalibrator`
+     - Calibrates a monocular or stereo camera from its live images, in a window.
+   * - :ref:`cameracheck`
+     - Checks the calibration of a camera from its rectified images.
+   * - :ref:`tarfile_calibration`
+     - Calibrates a camera again from the images saved by ``cameracalibrator``, without the camera.
+
+2. The calibration target
+-------------------------
+
+The default target is a checkerboard.
+Its size is given by the number of *interior corners* in each direction, not the number of squares: a checkerboard of 9x7 squares has 8x6 interior corners, so ``--size 8x6``.
+``--square`` is the side of a square, in meters.
+
+* Print the checkerboard as large as possible, and fix it to something flat and rigid. A bent board gives a wrong calibration.
+* Measure the squares after printing: the printer may have scaled the checkerboard.
+* Leave a white border around the checkerboard: OpenCV needs it to detect the checkerboard.
+
+``cameracalibrator`` also supports circle grids (``--pattern circles`` or ``acircles``) and ChArUco boards (``--pattern charuco``, with ``--charuco_marker_size`` and ``--aruco_dict``).
+Several targets of different sizes can be used at the same time: give one ``--size`` and one ``--square`` per target.
+
+Without ``--size`` and ``--square``, ``cameracalibrator`` looks for an 8x6 checkerboard with 108 mm squares.
+
+3. Where the calibration goes
+-----------------------------
+
+``cameracalibrator`` gives the calibration in three ways:
+
+* In the terminal, when the calibration is done: the matrices ``D``, ``K``, ``R`` and ``P`` of the ``camera_info``, and the same calibration in the text format of the OST calibration tool.
+* With **SAVE**, in ``/tmp/calibrationdata.tar.gz``: the images used for the calibration, and the calibration as YAML files, ``ost.yaml`` for a monocular camera, ``left.yaml`` and ``right.yaml`` for a stereo camera.
+  These YAML files can be loaded by most camera drivers, with their ``camera_info_url`` parameter, for example ``file:///path/to/ost.yaml``.
+* With **COMMIT**, to the camera driver, with its ``set_camera_info`` service.
+  Drivers that use ``camera_info_manager`` store the calibration in the file of their ``camera_info_url``, and publish it in their ``camera_info`` from then on.
+
+The YAML files contain the name of the camera, set with ``--camera_name``: ``narrow_stereo`` by default, and ``narrow_stereo/left`` and ``narrow_stereo/right`` for a stereo camera.
+``camera_info_manager`` warns if it does not match the name of the camera it loads the file for, but uses the calibration anyway.
+
+The distortion model of the ``camera_info`` is ``plumb_bob`` for a pinhole camera with up to 3 radial distortion coefficients (``--k-coefficients``, 2 by default), ``rational_polynomial`` with more, and ``equidistant`` for a fisheye camera.
+See `the camera_info documentation <https://docs.ros.org/en/rolling/p/image_pipeline/camera_info.html>`_ for the meaning of each matrix.
+
+.. _known-issues:
+
+4. Known issues
+---------------
+
+* **cameracheck crashes with a monocular camera** on the first image where it finds the checkerboard, with ``AttributeError: module 'numpy' has no attribute 'product'``.
+  ``numpy.product`` was removed in NumPy 2.
+  The stereo mode works.
+* **tarfile_calibration --upload fails** with ``AttributeError: module 'rclpy' has no attribute 'ServiceProxy'``.
+  Load the YAML files of the archive in the driver instead.
+* **COMMIT blocks cameracalibrator if the camera has no set_camera_info service**, for example with ``--no-service-check``: the window stops responding, and ``Ctrl+C`` does not stop it.
+  Stop it with ``pkill -9 -f cameracalibrator``, and use **SAVE** instead of **COMMIT** with such cameras.
