@@ -25,10 +25,15 @@
 namespace image_view
 {
 
+/// Displays a ``stereo_msgs/msg/DisparityImage`` topic, color-mapped, in a window.
+/**
+ * Also available as the ``disparity_view`` executable.
+ */
 class DisparityViewNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and subscribe to the input topics.
   explicit DisparityViewNode(const rclcpp::NodeOptions & options);
   explicit DisparityViewNode(const DisparityViewNode &) = default;
   explicit DisparityViewNode(DisparityViewNode &&) = default;
