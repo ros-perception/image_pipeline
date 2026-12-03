@@ -165,9 +165,15 @@ void ImagePublisher::doWork()
   try {
     if (cap_.isOpened()) {
       if (!cap_.read(image_)) {
+        // End of a video file: start again from the first frame
         cap_.set(cv::CAP_PROP_POS_FRAMES, 0);
+        cap_.read(image_);
       }
       image_flipped_ = false;
+    }
+    if (image_.empty()) {
+      // Never publish an empty image, for example when a frame cannot be read
+      return;
     }
     if (flip_image_ && !image_flipped_) {
       cv::flip(image_, image_, flip_value_);
