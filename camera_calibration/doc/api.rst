@@ -1,8 +1,10 @@
-API Documentation
-=================
+Python API
+==========
 
-.. autoclass:: camera_calibration.calibrator.MonoCalibrator
-    :members:
+The Python modules of ``camera_calibration`` are documented here for reference.
+They are not a supported API: use the executables, described in :doc:`components`.
 
-.. autoclass:: camera_calibration.calibrator.StereoCalibrator
-    :members:
+.. toctree::
+   :maxdepth: 2
+
+   modules
