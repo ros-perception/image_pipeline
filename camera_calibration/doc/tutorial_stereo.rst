@@ -1,263 +1,185 @@
 Tutorial: Stereo Calibration
 ============================
 
-This tutorial cover using the ``cameracalibrator`` node to calibrate
-a stereo camera with a left and right image over ROS 2.
+This tutorial calibrates a stereo camera with ``cameracalibrator``: the intrinsics of both cameras, and their position relative to each other.
+It then sends the calibration to the camera driver, and checks it with ``cameracheck``.
 
-Before Starting
+Before starting
 ---------------
-Make sure that you have the following:
 
- * A large checkerboard (8x6) or checkerboard (7x6) with known dimensions.
-   This tutorial uses a 8x6 checkerboard with 108mm squares.
- * A well lit 5m x 5m area clear of obstructions and check board patterns
-   a stereo camera publishing left and right images over ROS (if you want
-   to use two independent cameras as a stereo camera, you must make sure
-   the images have identical time stamps).
- * Install ROS 2 and the ``camera_calibration`` package.
+You need:
 
-**NOTE**: Checkerboard size refers to the number of internal corner, as
-described in the OpenCV documentation (i.e. the 8x6 checkerboard contains
-9x7 squares)
+* A checkerboard with known dimensions, flat and rigid. This tutorial uses an 8x6 checkerboard (9x7 squares) with 108 mm squares.
+* A well lit area, with room to move the checkerboard in front of the camera.
+* A stereo camera driver publishing the left and right images.
 
-Finally make sure your camera is publishing images. For instance:
+Check the topics and the ``set_camera_info`` services of the camera:
 
-.. code-block:: bash
+.. code-block:: console
 
-    $ ros2 topic list | grep stereo
+   $ ros2 topic list | grep stereo
+   /stereo/left/camera_info
+   /stereo/left/image_raw
+   /stereo/right/camera_info
+   /stereo/right/image_raw
+   $ ros2 service list | grep set_camera_info
+   /stereo/left/set_camera_info
+   /stereo/right/set_camera_info
 
-    /stereo/left/camera_info
-    /stereo/left/image_raw
-    /stereo/right/camera_info
-    /stereo/right/image_raw
+The topics of your camera may be in another namespace.
 
-If you have multiple cameras or are running the driver in its own
-namespace, your topic names may differ.
+The left and right images must be taken at the same time.
+Most stereo cameras trigger both cameras together, and the left and right images have the same timestamp.
+If you use two independent cameras, their images have different timestamps: see `Unsynchronized cameras`_ below.
 
-Most cameras will also support a `set_camera_info` service:
+1. Start the calibration
+------------------------
 
-.. code-block:: bash
+Run ``cameracalibrator`` with the size of the checkerboard, and remap its ``left`` and ``right`` topics and its ``left_camera/set_camera_info`` and ``right_camera/set_camera_info`` services to the ones of the camera:
 
-    $ ros2 service list | grep stereo
+.. code-block:: console
 
-    /stereo/left/set_camera_info
-    /stereo/right/set_camera_info
+   $ ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 --ros-args \
+       -r left:=/stereo/left/image_raw -r right:=/stereo/right/image_raw \
+       -r left_camera/set_camera_info:=/stereo/left/set_camera_info \
+       -r right_camera/set_camera_info:=/stereo/right/set_camera_info
 
-Start the Calibration
----------------------
-To start the calibration you will need to remap the image topics
-that will be calibrated:
+It checks the services, and opens the calibration window, with the left image on the left and the right image on the right:
 
-.. code-block:: bash
+.. code-block:: console
 
-    $ ros2 run camera_calibration cameracalibrator --approximate 0.1 --size 8x6 --square 0.108 right:=/stereo/right/image_raw left:=/stereo/left/image_raw right_camera:=/stereo/right left_camera:=/stereo/left
+   Waiting for service camera/set_camera_info ...
+   Service camera/set_camera_info not found.
+   Waiting for service left_camera/set_camera_info ...
+   OK
+   Waiting for service right_camera/set_camera_info ...
+   OK
 
-The ``--approximate`` option allows the camera calibrator to work
-with images that do not have the exact same timestamp. Currently
-it is set to 0.1 seconds. In this case, as long as the timestamp
-difference is less than 0.1 seconds, the calibrator will run with
-no problem.
+.. image:: images/stereo_0.png
+   :alt: the calibration window of a stereo camera, with the checkerboard detected in both images
 
-The `left` and `right` namespaces are used to remap the `image_raw`
-and `camera_info` topics, while the `left_camera` and `right_camera`
-namespaces are used for the optional `set_camera_info` service.
+A sample is only taken when the checkerboard is detected in both images.
 
-This will open up the calibration window which will highlight the
-checkerboard, you will not see any images in the calibration
-window until a checkerboard is present:
+2. Move the checkerboard
+------------------------
 
-.. figure:: images/stereo_0.png
-   :width: 90%
-   :align: center
+As for a :doc:`monocular camera <tutorial_mono>`, show the checkerboard in the whole field of view: on the left, right, top and bottom, close and far, and tilted, until the **CALIBRATE** button is enabled.
+Keep the checkerboard in the field of view of both cameras.
 
-Dual Checkerboards
+.. image:: images/stereo_1.png
+   :alt: the calibration window of a stereo camera, with the CALIBRATE button enabled
+
+3. Calibrate
+------------
+
+Click **CALIBRATE**.
+``cameracalibrator`` calibrates each camera, then the stereo camera, and prints the calibration of the left and right cameras:
+
+.. code-block:: console
+
+   **** Calibrating ****
+   mono pinhole calibration...
+   mono pinhole calibration...
+   stereo pinhole calibration...
+   Stereo RMS re-projection error: 0.35015401889963454
+
+   Left:
+   D = [-0.30016854344801286, 0.0870492872202543, 0.0007915464636611279, -0.0002323786708804325, 0.0]
+   K = [430.62438008395605, 0.0, 316.0087101103839, 0.0, 432.5444163031383, 240.0841500310103, 0.0, 0.0, 1.0]
+   R = [0.9999979917793554, -0.0002487415842655928, -0.001988608780109303, 0.0002463050082606477, 0.9999992188423862, -0.0012254176677392616, 0.0019889120390244744, 0.0012249254025281913, 0.9999972718896084]
+   P = [390.35637996728656, 0.0, 315.0268020629883, 0.0, 0.0, 390.35637996728656, 242.42045211791992, 0.0, 0.0, 0.0, 1.0, 0.0]
+
+   Right:
+   D = [-0.2999835324171045, 0.08623477688085551, 0.0008183760533753364, -0.0006288154504911989, 0.0]
+   K = [430.5423668498287, 0.0, 316.33009716522673, 0.0, 432.55458316117534, 241.11112966601823, 0.0, 0.0, 1.0]
+   R = [0.9999989494241767, -0.00031198242806292005, -0.0014155626116246587, 0.00031371650225678555, 0.9999992005388815, 0.0012249504292299203, 0.0014151793169282223, -0.0012253932276778592, 0.9999982478379342]
+   P = [390.35637996728656, 0.0, 315.0268020629883, -35.17369584006538, 0.0, 390.35637996728656, 242.42045211791992, 0.0, 0.0, 0.0, 1.0, 0.0]
+   self.T = [-0.09010653006460048, 2.811168356708495e-05, 0.00012755156902375254]
+   self.R = [0.9999998331427685, 6.670842334596489e-05, -0.0005738156685107548, -6.811418952754301e-05, 0.9999969959696029, -0.0024501861617569655, 0.0005736504966952915, 0.002450224837914884, 0.9999968336566628]
+
+followed by the same calibration in the text format of the OST calibration tool.
+
+For each camera:
+
+* ``D`` and ``K`` are its distortion coefficients and its camera matrix.
+* ``R`` is the rotation that aligns it with the other camera, so that the same point of the scene is on the same row in both rectified images.
+* ``P`` is the projection matrix of its rectified image. ``P[3]`` of the right camera is ``-fx * baseline``, where the baseline is the distance between the two cameras: here ``35.17 / 390.36 = 0.090`` m.
+
+``self.R`` and ``self.T`` are the rotation and the translation, in meters, from the frame of the left camera to the frame of the right camera.
+The length of ``self.T`` is the baseline: check that it matches the actual distance between the cameras.
+
+The window now shows the rectified images:
+
+.. image:: images/stereo_2.png
+   :alt: the rectified left and right images after calibration
+
+The sidebar shows ``epi.``, the epipolar error: the vertical distance between the same corner of the checkerboard in the left and right rectified images, in pixels.
+As a rule of thumb, an epipolar error below 0.25 pixels is acceptable, and below 0.1 pixels excellent.
+Show the checkerboard in several places to check it.
+
+The **scale** slider under the images changes the scale of the rectified images, from 0, with only valid pixels, to 100, with all the pixels of the cameras:
+
+.. image:: images/stereo_3.png
+   :alt: the rectified images with the scale slider at 100
+
+4. Save and commit
 ------------------
 
-To use multiple checkerboards, give multiple ``--size`` and
-```--square`` options for additional boards. Make sure the boards
-have different dimensions, so the calibration system can tell
-them apart.
+Click **SAVE** to keep the images and the calibration in ``/tmp/calibrationdata.tar.gz``.
+The archive contains the images of the samples, ``left-0000.png``, ``right-0000.png``, and so on, ``ost.txt``, and the calibration of each camera in the format of ``camera_info_manager``, ``left.yaml`` and ``right.yaml``.
 
-Holding the Checkerboard
+Click **COMMIT** to send the calibration of each camera to the driver, with the ``set_camera_info`` services.
+The window closes, and the driver publishes the new calibration in the ``camera_info`` of each camera.
+
+5. Check the calibration
 ------------------------
-Make sure that you hold the checkerboard horizontally (more
-checkers horizontally than vertically).
 
-.. figure:: images/check-108.png
-   :width: 90%
-   :align: center
+``cameracheck`` measures the calibration on the rectified images.
+Rectify the images of each camera with the ``rectify_node`` of `image_proc <https://docs.ros.org/en/rolling/p/image_proc/>`_, in two terminals:
 
-Moving the Checkerboard
------------------------
-In order to get a good calibration you will need to move the
-checkerboard around in the camera frame such that:
+.. code-block:: console
 
- * The checkerboard is detected at the left and right edges
-   of the field of view (X calibration).
- * The checkerboard is detected at the top and bottom edges
-   of the field of view (Y calibration).
- * The checkerboard is detected at various angles to the
-   camera ("Skew").
- * The checkerboard fills the entire field of view
-   (Size calibration).
- * checkerboard tilted to the left, right, top and bottom
-   (X,Y, and Size calibration).
+   $ ros2 run image_proc rectify_node --ros-args -r __ns:=/stereo/left -r image:=image_raw
 
+.. code-block:: console
 
-|cal0007| |cal0009| |cal0011|
+   $ ros2 run image_proc rectify_node --ros-args -r __ns:=/stereo/right -r image:=image_raw
 
-|cal0006| |cal0008| |cal0012|
+They publish ``/stereo/left/image_rect`` and ``/stereo/right/image_rect``.
+This works for monochrome cameras.
+The images of a color camera must be debayered first, for example with ``image_proc.launch.py``, but until `#1232 <https://github.com/ros-perception/image_pipeline/pull/1232>`_ is released, its rectification after debayering publishes nothing.
 
-.. |cal0007| image:: images/cal0007.png
-   :width: 32%
+Then run ``cameracheck``, with the rectified images and the camera infos of both cameras:
 
-.. |cal0009| image:: images/cal0009.png
-   :width: 32%
+.. code-block:: console
 
-.. |cal0011| image:: images/cal0011.png
-   :width: 32%
+   $ ros2 run camera_calibration cameracheck --size 8x6 --square 0.108 --ros-args \
+       -r stereo/left/image_rect:=/stereo/left/image_rect \
+       -r stereo/left/camera_info:=/stereo/left/camera_info \
+       -r stereo/right/image_rect:=/stereo/right/image_rect \
+       -r stereo/right/camera_info:=/stereo/right/camera_info
 
-.. |cal0006| image:: images/cal0006.png
-   :width: 32%
+For each image pair where it finds the checkerboard, it prints the epipolar error and the size of a square of the checkerboard, measured with the stereo camera:
 
-.. |cal0008| image:: images/cal0008.png
-   :width: 32%
+.. code-block:: console
 
-.. |cal0012| image:: images/cal0012.png
-   :width: 32%
+   [INFO] [1796245071.559801581] [cameracheck]: epipolar error: 0.096690 pixels   dimension: 0.109723 m
+   [INFO] [1796245071.692977893] [cameracheck]: epipolar error: 0.115869 pixels   dimension: 0.109773 m
 
-As you move the checkerboard around you will see three bars on the
-calibration sidebar increase in length. When the **CALIBRATE** button
-lights, you have enough data for calibration and can click **CALIBRATE**
-to see the results.
+The dimension should be close to the actual size of the squares, here 0.108 m.
 
-.. figure:: images/stereo_1.png
-   :width: 90%
-   :align: center
+Unsynchronized cameras
+----------------------
 
-Calibration Results
--------------------
-After the calibration is complete you will see the calibration results
-in the terminal and the calibrated image in the calibration window:
+If the left and right images do not have exactly the same timestamp, ``cameracalibrator`` receives no image pair, and the window stays empty.
+Use ``--approximate`` to pair images with close timestamps, for example within 0.01 seconds:
 
-.. figure:: images/stereo_2.png
-   :width: 90%
-   :align: center
+.. code-block:: console
 
-The sidebar will show the measured accuracy and dimensions of the
-checkerboard square, in the above case the checkerboard square was
-111mm with an accuracy of 0.31 pixels.
+   $ ros2 run camera_calibration cameracalibrator --approximate 0.01 --size 8x6 --square 0.108 --ros-args \
+       -r left:=/stereo/left/image_raw -r right:=/stereo/right/image_raw \
+       -r left_camera/set_camera_info:=/stereo/left/set_camera_info \
+       -r right_camera/set_camera_info:=/stereo/right/set_camera_info
 
-A successful calibration will result in real-world straight edges
-appearing straight in the corrected image.
-
-A failed calibration usually results in blank or unrecognizable images,
-or images that do not preserve straight edges.
-
-Typically, an epipolar error below 0.25 pixel is considered acceptable,
-and below 0.1 excellent.
-
-You can also use the slider at the top of the calibration window to
-change the size of the rectified image, as shown below. A scale of 0.0
-means that the image is sized so that all pixels in the rectified image
-are valid. The rectified image has no border, but some pixels from the
-original image are discarded. A scale of 1.0 means that all pixels in
-the original image are visible, but the rectified image has black
-borders where there are no input pixels in the original image.
-
-The recommended value for the slider is 0.0.
-
-.. figure:: images/stereo_3.png
-   :width: 90%
-   :align: center
-
-.. figure:: images/stereo_4.png
-   :width: 90%
-   :align: center
-
-For more details on the stereo camera model - including interpretation
-of these results - see
-`OpenCV <https://docs.opencv.org/4.5.4/d9/d0c/group__calib3d.html>`_
-and image_geometry.
-
-.. code-block:: bash
-
-    Left:
-    D =  [-0.31420196940339423, 0.091934927292188981, 0.0012952332628749881, -0.0016196264582460102]
-    K =  [425.19601412158482, 0.0, 308.29689772295882, 0.0, 426.02702697756899, 223.53789948448997, 0.0, 0.0, 1.0]
-    R =  [0.99783514664821127, 0.013543024537547797, 0.064355315242164368, -0.013644479706482148, 0.99990626305523833, 0.0011372231303031885, -0.064333881330776027, -0.0020128560018237928, 0.99792640015365552]
-    P =  [308.02438413775218, 0.0, 270.8484992980957, 0.0, 0.0, 308.02438413775218, 226.91282844543457, 0.0, 0.0, 0.0, 1.0, 0.0]
-
-    Right:
-    D =  [-0.30550530964404188, 0.082701072309439266, 0.001966752019596593, -0.0016409796174513081]
-    K =  [425.18741896821433, 0.0, 323.8787136811938, 0.0, 426.46867413824884, 226.19589833365407, 0.0, 0.0, 1.0]
-    R =  [0.99769116642055589, 0.011418153515469445, 0.066947458627553177, -0.011312576360776634, 0.99993409783500409, -0.0019559148698406695, -0.066965379581335679, 0.0011940507500265176, 0.99775458514623427]
-    P =  [308.02438413775218, 0.0, 270.8484992980957, -28.144333365644293, 0.0, 308.02438413775218, 226.91282844543457, 0.0, 0.0, 0.0, 1.0, 0.0]
-
-    # oST version 5.0 parameters
-
-    [image]
-
-    width
-    640
-
-    height
-    480
-
-    [narrow_stereo/left]
-
-    camera matrix
-    425.196014 0.000000 308.296898
-    0.000000 426.027027 223.537899
-    0.000000 0.000000 1.000000
-
-    distortion
-    -0.314202 0.091935 0.001295 -0.001620 0.0000
-
-    rectification
-    0.997835 0.013543 0.064355
-    -0.013644 0.999906 0.001137
-    -0.064334 -0.002013 0.997926
-
-    projection
-    308.024384 0.000000 270.848499 0.000000
-    0.000000 308.024384 226.912828 0.000000
-    0.000000 0.000000 1.000000 0.000000
-
-    # oST version 5.0 parameters
-
-    [image]
-
-    width
-    640
-
-    height
-    480
-
-    [narrow_stereo/right]
-
-    camera matrix
-    425.187419 0.000000 323.878714
-    0.000000 426.468674 226.195898
-    0.000000 0.000000 1.000000
-
-    distortion
-    -0.305505 0.082701 0.001967 -0.001641 0.0000
-
-    rectification
-    0.997691 0.011418 0.066947
-    -0.011313 0.999934 -0.001956
-    -0.066965 0.001194 0.997755
-
-    projection
-    308.024384 0.000000 270.848499 -28.144333
-    0.000000 308.024384 226.912828 0.000000
-    0.000000 0.000000 1.000000 0.000000
-
-If you are satisfied with the calibration, click **COMMIT** (on the pictures
-above this is button has an old name **UPLOAD**) to send the calibration
-parameters to the camera for permanent storage.
-
-If you want to save the calibration parameters and images used in calibration,
-click **SAVE**. Everything will be made available in the compressed folder
-``/tmp/calibrationdata.tar.gz``.
+If the window is still empty or rarely updated, increase it.
+Keep the checkerboard still: with unsynchronized cameras, a moving checkerboard is not at the same place in the left and right images, which spoils the calibration.

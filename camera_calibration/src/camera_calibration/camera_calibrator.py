@@ -243,12 +243,15 @@ class CalibrationNode(Node):
         return rv
 
     def get_topic_qos(self, topic_name: str) -> QoSProfile:
-        """!
-        Given a topic name, get the QoS profile with which it is being published.
-        Replaces history and depth settings with default values since they cannot be retrieved
-        @param topic_name (str) the topic name
-        @return QosProfile the qos profile with which the topic is published. If no publishers exist
-        for the given topic, it returns the sensor data QoS. returns None in case ROS1 is being used
+        """
+        Get the QoS profile with which a topic is being published.
+
+        Replaces history and depth settings with default values since they cannot
+        be retrieved.
+
+        :param topic_name: The topic name.
+        :return: The QoS profile with which the topic is published. If no publishers
+            exist for the given topic, the system default QoS profile.
         """
         topic_name = self.resolve_topic_name(topic_name)
         topic_info = self.get_publishers_info_by_topic(topic_name=topic_name)
