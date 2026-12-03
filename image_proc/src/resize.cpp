@@ -139,10 +139,13 @@ void ResizeNode::imageCb(
     dst_info_msg->height = static_cast<int>(info_msg->height * scale_height_);
     dst_info_msg->width = static_cast<int>(info_msg->width * scale_width_);
   } else {
-    scale_y = static_cast<double>(height_) / info_msg->height;
-    scale_x = static_cast<double>(width_) / info_msg->width;
-    dst_info_msg->height = height_;
-    dst_info_msg->width = width_;
+    // -1 keeps the original size, as for the image
+    int height = height_ == -1 ? static_cast<int>(info_msg->height) : height_;
+    int width = width_ == -1 ? static_cast<int>(info_msg->width) : width_;
+    scale_y = static_cast<double>(height) / info_msg->height;
+    scale_x = static_cast<double>(width) / info_msg->width;
+    dst_info_msg->height = height;
+    dst_info_msg->width = width;
   }
 
   dst_info_msg->k[0] = dst_info_msg->k[0] * scale_x;  // fx
