@@ -6,45 +6,7 @@ All of them subscribe to ``image``: remap it to the topic you want.
 
 The tools that use ``image_transport`` have an ``image_transport`` parameter (string, default: ``raw``), the transport used to subscribe to the image, for example ``compressed``.
 
-<<<<<<< HEAD
-Parameters
-^^^^^^^^^^
- * **autosize** (bool, default: false): Whether the window should autosize
-   itself to the image or be resizeable by the user.
- * **window_name** (string, default: name of the image topic):
-   The name of the display window.
-
-image_view::ExtractImagesNode
------------------------------
-This tool also allows you to save images as jpg/png file from
-streaming (ROS sensor_msgs/Image topic) to a file.
-``image_saver`` node provide very similar functionalities,
-such as providing service call to trigger the node to save
-images, save images other than JPEG format, etc.
-
-This tool allows you to save images as jpg/png file from streaming
-(ROS sensor_msgs/Image topic) to a file. From command line, you
-can run with:
-
-.. code-block:: bash
-    
-    ros2 run image_view image_saver --ros-args -r image:=[your topic]
-
-or see this answer to control the timing of capture.
-
-Subscribed Topics
-^^^^^^^^^^^^^^^^^
- * **image** (sensor_msgs/Image): Image topic to visualize.
-
-Parameters
-----------
- * **filename_format** (string, default: "frame%04i.jpg"): File name for
-   saved images, you must add use '%04i' for sequence number.
- * **image_transport** (string, default: raw): Image transport to use.
- * **sec_per_frame** (double, default: 0.1): Seconds between saved frames.
-=======
 .. _ImageViewNode:
->>>>>>> be33f9a (Image view documentation (#1233))
 
 image_view::ImageViewNode
 -------------------------
@@ -64,16 +26,6 @@ Published Topics
 
 Parameters
 ^^^^^^^^^^
-<<<<<<< HEAD
- * **autosize** (bool, default: false): Whether the window should autosize
-   itself to the image or be resizeable by the user.
- * **filename_format** (string, default: "frame%04i.jpg"): printf-style
-   format for saved image names. Use to control name, location and format
-   of saved images.
- * **image_transport** (string, default: raw): Image transport to use.
- * **window_name** (string, default: name of the image topic):
-   The name of the display window.
-=======
 * **image_transport** (string, default: ``raw``): Transport used to subscribe to ``image``.
 * **window_name** (string, default: the resolved name of ``image``): Title of the window.
 * **gui** (bool, default: true): If false, no window is opened.
@@ -137,7 +89,6 @@ Parameters
 * **autosize** (bool, default: false): If true, the window has the size of the image and cannot be resized.
 
 .. _ImageSaverNode:
->>>>>>> be33f9a (Image view documentation (#1233))
 
 image_view::ImageSaverNode
 --------------------------
@@ -153,59 +104,6 @@ Subscribed Topics
 
 Services
 ^^^^^^^^
-<<<<<<< HEAD
- * **save** (std_srvs/Empty): Save images, you need to set
-   the ``save_all_images`` parameter to false.
- * **start** (std_srvs/Trigger): Start saving images.
- * **end** (std_srvs/Trigger): Stop saving images.
-
-Parameters
-----------
- * **encoding** (string, default:"bgr8"): Encoding type of input image topic.
- * **filename_format** (string, default: "left%04i.jpg"): File name for
-   saved images, you can use '%04i' for sequence number, and '%s' for default
-   file format, you can use 'jpg' ,'png', 'pgm' as filename suffixes.
- * **image_transport** (string, default: raw): Image transport to use.
- * **save_all_images** (bool, default: true): If set to false, images
-   are only saved when 'save' service is called.
- * **stamped_filename** (bool, default: false): If set to true, a timestamp
-   is appended to each filename.
- * **request_start_end** (bool, default: false): If set to true, the start
-   and end services will be advertised and can be used to start and Stop
-   saving images. NOTE: ``save_all_images`` must be set to true, or these
-   services won't do anything.
-
-image_view::StereoImageViewNode
--------------------------------
-Viewer for stereo images. Shows the synchronized left/right image pair
-and the disparity image (color-mapped) computed from them.
-Node name is ``stereo_image_view``.
-
-It is expected that ``<stereo>`` and ``<image>`` will be remapped to the
-appropriate names (as show in :ref:`Viewing Stereo Images`).
-
-Subscribed Topics
-^^^^^^^^^^^^^^^^^
- * **<stereo>/left/<image>** (sensor_msgs/Image): The left image topic.
- * **<stereo>/right/<image>** (sensor_msgs/Image): The right image topic.
- * **<stereo>/disparity** (stereo_msgs/DisparityImage): The disparity image
-   computed from the left/right stereo pair.
-
-Parameters
-^^^^^^^^^^
- * **approximate_sync** (bool, default: false): Whether to use approximate
-   synchronization. Set to true if the left and right cameras do not
-   produce exactly synced timestamps.
- * **autosize** (bool, default: false): Whether the window should autosize
-   itself to the image or be resizeable by the user.
- * **filename_format** (string, default: "%s%04i.jpg"): printf-style
-   format for saved image names. Use to control name, location and format
-   of saved images. The string argument is "left" or "right".
- * **image_transport** (string, default: raw): Image transport to use.
- * **queue_size** (int, default: 5): Size of message queue for each
-   synchronized topic. You may need to raise this if disparity processing
-   takes too long, or if there are significant network delays.
-=======
 * **save** (std_srvs/srv/Empty): Save the next image. Only useful with ``save_all_image:=false``.
 * **start** (std_srvs/srv/Trigger): Start saving images. Only with ``request_start_end:=true``.
 * **end** (std_srvs/srv/Trigger): Stop saving images. Only with ``request_start_end:=true``.
@@ -221,7 +119,6 @@ Parameters
 * **stamped_filename** (bool, default: false): If true, the current time, in nanoseconds, is added at the beginning of the file names.
 
 .. _VideoRecorderNode:
->>>>>>> be33f9a (Image view documentation (#1233))
 
 image_view::VideoRecorderNode
 -----------------------------
