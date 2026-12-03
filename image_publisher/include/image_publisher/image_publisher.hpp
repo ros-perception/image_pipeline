@@ -92,6 +92,7 @@ private:
   bool flip_image_;
   int flip_value_;
   sensor_msgs::msg::CameraInfo camera_info_;
+  sensor_msgs::msg::CameraInfo default_camera_info_;  // Generated from the image
 };
 
 }  // namespace image_publisher
