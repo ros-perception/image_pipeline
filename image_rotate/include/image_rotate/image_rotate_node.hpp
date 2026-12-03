@@ -48,6 +48,7 @@
 namespace image_rotate
 {
 
+/// Parameters of ImageRotateNode.
 struct ImageRotateConfig
 {
   std::string target_frame_id;
@@ -65,9 +66,15 @@ struct ImageRotateConfig
   double output_image_size;
 };
 
+/// Rotates an image so that a direction, given in any TF frame, points up in the image.
+/**
+ * Subscribes to ``image`` and publishes ``rotated/image`` and the TF of the rotated frame.
+ * Also available as the ``image_rotate`` executable.
+ */
 class ImageRotateNode : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and create the ``rotated/image`` publisher.
   IMAGE_ROTATE_PUBLIC ImageRotateNode(const rclcpp::NodeOptions & options);
 
 private:
