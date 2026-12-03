@@ -72,7 +72,10 @@ ResizeNode::ResizeNode(const rclcpp::NodeOptions & options)
     [this](rclcpp::MatchedInfo &)
     {
       if (pub_image_.getNumSubscribers() == 0) {
-        sub_image_.shutdown();
+        // Reset the subscriber instead of calling shutdown(): shutdown() leaves the
+        // synchronization check timer of the CameraSubscriber running, which crashes
+        // when it fires after the subscriptions are destroyed.
+        sub_image_ = image_transport::CameraSubscriber();
       } else if (!sub_image_) {
         // Create subscriber with QoS matched to subscribed topic publisher
         auto qos_profile = getQosProfile(this, image_topic_);

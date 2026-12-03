@@ -61,7 +61,10 @@ PointCloudXyzRadialNode::PointCloudXyzRadialNode(const rclcpp::NodeOptions & opt
     {
       std::lock_guard<std::mutex> lock(connect_mutex_);
       if (s.current_count == 0) {
-        sub_depth_.shutdown();
+        // Reset the subscriber instead of calling shutdown(): shutdown() leaves the
+        // synchronization check timer of the CameraSubscriber running, which crashes
+        // when it fires after the subscriptions are destroyed.
+        sub_depth_ = image_transport::CameraSubscriber();
       } else if (!sub_depth_) {
         // For compressed topics to remap appropriately, we need to pass a
         // fully expanded and remapped topic name to image_transport
