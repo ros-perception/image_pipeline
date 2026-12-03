@@ -1,106 +1,150 @@
 Tutorials
 =========
 
+These tutorials use ``image_publisher`` as a camera: it publishes an image file as a camera driver would, with its camera info.
+Install it, and ``image_proc``, if needed:
+
+.. code-block:: console
+
+   $ sudo apt install ros-rolling-image-publisher ros-rolling-image-proc
+
 .. _`Remapping camera_info Topics`:
 
-Remapping camera_info Topics
+Remapping camera_info topics
 ----------------------------
-When a ``camera_info`` topic is needed, an image_transport camera subscriber
-is typically used. ROS convention for naming ``camera_info`` topics is:
 
- * **camera/image** - an image in namespace ``camera``.
- * **camera/camera_info** - the associated camera info.
+Nodes that need the calibration of a camera subscribe to its images and its camera info together, with an ``image_transport`` camera subscriber.
+They only take the image topic: the camera info topic is next to it, in the same namespace, and is named ``camera_info``.
 
-So if a node subscribes to a topic called ``image``, and the user remaps this
-to ``my_camera/image``, then the associated camera info will be automatically
-remapped to ``mycamera/camera_info``.
+* ``/my_camera/image`` comes with ``/my_camera/camera_info``.
+* ``/my_camera/image_raw`` comes with ``/my_camera/camera_info``.
 
-Most ROS 2 camera drivers will follow the convention, but occasionally they do
-not. In this case, you will have to manually remap the camera_info - but due
-to the way that ROS 2 remapping works you have to use the fully resolved
-camera info topic. An example:
+So remapping the image topic also remaps the camera info.
+For example, publish an image on ``/my_camera/image``:
 
- * ``image`` is remapped to ``my_camera/image``.
- * The fully resolved name for the camera info is now ``my_camera/camera_info``.
- * If your camera driver actually publishes ``another_ns/camera_info``, then
-   you would have to remap ``my_camera/camera_info`` to ``another_ns/camera_info``.
+.. code-block:: console
+
+   $ ros2 run image_publisher image_publisher_node \
+       $(ros2 pkg prefix image_publisher)/share/image_publisher/launch/splash.png \
+       --ros-args -r image_raw:=/my_camera/image
+
+``image_publisher`` follows the same convention, and publishes its camera info on ``/my_camera/camera_info``.
+Rectify it with ``rectify_node``, which subscribes to ``image`` and its camera info:
+
+.. code-block:: console
+
+   $ ros2 run image_proc rectify_node --ros-args \
+       -r image:=/my_camera/image -r image_rect:=/my_camera/image_rect
+
+``rectify_node`` finds the camera info on ``/my_camera/camera_info`` by itself, and publishes ``/my_camera/image_rect``.
+Check it with ``ros2 topic hz /my_camera/image_rect``.
+
+Most ROS 2 camera drivers follow this convention, but some do not, and publish their camera info somewhere else.
+Then remap the camera info topic that the node expects, with its *fully resolved* name.
+For example, if the camera publishes its camera info on ``/another_ns/camera_info``:
+
+.. code-block:: console
+
+   $ ros2 run image_publisher image_publisher_node \
+       $(ros2 pkg prefix image_publisher)/share/image_publisher/launch/splash.png \
+       --ros-args -r image_raw:=/my_camera/image -r /my_camera/camera_info:=/another_ns/camera_info
+
+``rectify_node`` expects ``/my_camera/camera_info``, so remap ``/my_camera/camera_info``:
+
+.. code-block:: console
+
+   $ ros2 run image_proc rectify_node --ros-args \
+       -r image:=/my_camera/image -r /my_camera/camera_info:=/another_ns/camera_info \
+       -r image_rect:=/my_camera/image_rect
+
+Remapping ``camera_info`` instead, with ``-r camera_info:=/another_ns/camera_info``, has no effect: the node still subscribes to ``/my_camera/camera_info``, and logs that the image and camera info topics ``do not appear to be synchronized``.
 
 .. _`Using QoS Overrides`:
 
-Using QoS Overrides
+Using QoS overrides
 -------------------
-Most components in image_pipeline follow the Quality of Service (QoS) recommendations
-of `REP-2003 <https://ros.org/reps/rep-2003.html>`_ by default. This means that
-subscribers are configured with the "Sensor Data" QoS (which uses "best effort"),
-and publishers are configured with "System Default" QoS (which uses "reliable" transport).
 
-These QoS settings work well for many applications, but can be overridden using the
-standard features of recent ROS 2 releases. This involves adding additional parameters
-to your YAML or launch file. For example, we could update the
-`image_publisher_file.launch.py` launch file to change the QoS settings:
+The publishers of the ``image_pipeline`` components use the system default QoS, which is the default of the middleware.
+For example, it is reliable with a depth of 1 for Fast DDS and Cyclone DDS, transient local for Fast DDS and volatile for Cyclone DDS.
+Their subscribers are compatible with the usual camera drivers: depending on the component, they use the sensor data QoS of `REP 2003 <https://ros.org/reps/rep-2003.html>`_, which is best effort, or the QoS of the publisher of the topic.
+
+The QoS of the publishers can be changed with the `QoS overrides <https://design.ros2.org/articles/qos_configurability.html>`_ of ROS 2: parameters named ``qos_overrides.<topic>.publisher.<policy>``.
+For example, this launch file publishes the image of ``image_publisher`` with best effort reliability and a depth of 100.
+Save it as ``qos_overrides.launch.py``:
 
 .. code-block:: python
 
-    import os
+   import os
 
-    from ament_index_python.packages import get_package_share_directory
-    from launch import LaunchDescription
-    import launch_ros.actions
+   from ament_index_python.packages import get_package_share_directory
+   from launch import LaunchDescription
+   import launch_ros.actions
 
-    def generate_launch_description():
-        filename = os.path.join(get_package_share_directory('image_publisher'), 'launch',
-                                'splash.png')
-        return LaunchDescription([
 
-            launch_ros.actions.Node(
-                package='image_publisher', executable='image_publisher_node', output='screen',
-                arguments=[filename],
-                parameters=[{
-                    'qos_overrides': {
-                        '/camera/image_raw': {
-                            'publisher': {
-                                'reliability': 'best_effort',
-                                'history': 'keep_last',
-                                'depth': 100,
-                            }
-                        }
-                    },
-                }],
-                remappings=[('image_raw', '/camera/image_raw'),
-                            ('camera_info', '/camera/camera_info')]),
-        ])
+   def generate_launch_description():
+       filename = os.path.join(get_package_share_directory('image_publisher'), 'launch',
+                               'splash.png')
+       return LaunchDescription([
+           launch_ros.actions.Node(
+               package='image_publisher', executable='image_publisher_node', output='screen',
+               arguments=[filename],
+               parameters=[{
+                   'qos_overrides': {
+                       '/camera/image_raw': {
+                           'publisher': {
+                               'reliability': 'best_effort',
+                               'history': 'keep_last',
+                               'depth': 100,
+                           }
+                       }
+                   },
+               }],
+               remappings=[('image_raw', '/camera/image_raw')]),
+       ])
 
-If we then run the launch file, we can see our settings are applied:
+Run it, and check the QoS of the publisher:
 
-.. code-block:: bash
+.. code-block:: console
 
-    $ ros2 topic info /camera/image_raw -v
-    Type: sensor_msgs/msg/Image
+   $ ros2 launch ./qos_overrides.launch.py
 
-    Publisher count: 1
+.. code-block:: console
 
-    Node name: ImagePublisher
-    Node namespace: /
-    Topic type: sensor_msgs/msg/Image
-    Topic type hash: RIHS01_d31d41a9a4c4bc8eae9be757b0beed306564f7526c88ea6a4588fb9582527d47
-    Endpoint type: PUBLISHER
-    GID: 01.10.bf.bd.b7.85.a8.33.58.34.5c.ae.00.00.17.03
-    QoS profile:
-      Reliability: BEST_EFFORT
-      History (Depth): KEEP_LAST (100)
-      Durability: VOLATILE
-      Lifespan: Infinite
-      Deadline: Infinite
-      Liveliness: AUTOMATIC
-      Liveliness lease duration: Infinite
+   $ ros2 topic info /camera/image_raw -v
+   Type: sensor_msgs/msg/Image
 
-    Subscription count: 0
+   Publisher count: 1
+
+   Node name: ImagePublisher
+   Node namespace: /
+   Topic type: sensor_msgs/msg/Image
+   Topic type hash: RIHS01_d31d41a9a4c4bc8eae9be757b0beed306564f7526c88ea6a4588fb9582527d47
+   Endpoint type: PUBLISHER
+   GID: 01.0f.bc.65.e3.46.94.29.00.00.00.00.00.00.15.03
+   QoS profile:
+     Reliability: BEST_EFFORT
+     History (Depth): KEEP_LAST (100)
+     Durability: TRANSIENT_LOCAL
+     Lifespan: Infinite
+     Deadline: Infinite
+     Liveliness: AUTOMATIC
+     Liveliness lease duration: Infinite
+
+   Subscription count: 0
+
+Here the middleware is Fast DDS, hence the transient local durability.
+The same override can be given on the command line:
+
+.. code-block:: console
+
+   $ ros2 run image_publisher image_publisher_node \
+       $(ros2 pkg prefix image_publisher)/share/image_publisher/launch/splash.png \
+       --ros-args -r image_raw:=/camera/image_raw \
+       -p qos_overrides./camera/image_raw.publisher.reliability:=best_effort
 
 A few things to note:
 
- * The topic name (``/camera/image_raw``) must be the fully resolved topic name,
-   and therefore we use the remapped topic name rather than the name in the code
-   for the component.
- * Only ``reliability``, ``history``, and ``depth`` can be overwritten.
-
-For more information on QoS overrides, see the `design doc <https://design.ros2.org/articles/qos_configurability.html>`_.
+* The topic in the parameter name must be the fully resolved topic name: ``/camera/image_raw``, after the remapping, not ``image_raw``.
+* Only ``reliability``, ``history`` and ``depth`` can be overridden. Other policies, like ``durability``, are ignored.
+* ``image_transport`` publishers have one topic per transport, each with its own overrides, for example ``/camera/image_raw/compressed``. ``ros2 param list`` shows them all.
+* The overrides are read when the node starts: they cannot be changed at runtime.

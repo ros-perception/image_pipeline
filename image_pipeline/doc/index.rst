@@ -1,29 +1,15 @@
-Overview
-========
+image_pipeline
+==============
 
-The ``image_pipeline`` stack is designed to process raw camera images
-into useful inputs to vision algorithms: rectified mono/color images,
-stereo disparity images, and stereo point clouds. Components include:
+The ``image_pipeline`` stack sits between a camera driver and vision algorithms.
+It processes the raw images of a camera into what the algorithms need: rectified monochrome and color images, disparity images, depth images and point clouds.
+It also calibrates the cameras, and shows and saves images.
 
- * **Calibration**: Cameras must be calibrated in order to relate the
-   images they produce to the three-dimensional world. The
-   ``camera_calibration`` package provides tools to calibrate monocular
-   and stereo cameras in your ROS system. The :ref:`Camera Info` page
-   provides a detailed description of the parameters used by the
-   pipeline.
- * **Monocular processing**: The raw image stream can be piped through
-   the ``image_proc`` node to remove camera distortion. The node also
-   performs color interpolation for Bayer pattern color cameras.
- * **Stereo processing**: The ``stereo_image_proc`` package performs
-   the duties of ``image_proc`` for a pair of cameras co-calibrated
-   for stereo vision. It also uses stereo processing to produce
-   disparity images and point clouds.
- * **Depth processing**: ``depth_image_proc`` provides components
-   for processing depth images (as produced by the Kinect,
-   time-of-flight cameras, etc.), such as producing point clouds.
- * **Visualization**: The ``image_view`` package provides a lightweight
-   alternative to ``rviz2`` for viewing an image topic. It also includes
-   a ``stereo_view`` tool for viewing stereo pairs and disparity images.
+The ``image_pipeline`` package itself has no code: it depends on all the packages of the stack, to install them at once.
+
+.. code-block:: console
+
+   $ sudo apt install ros-rolling-image-pipeline
 
 .. toctree::
    :maxdepth: 2
@@ -32,16 +18,55 @@ stereo disparity images, and stereo point clouds. Components include:
    camera_info
    tutorials
    changelog
-   camera_calibration <../camera_calibration/index.html#http://>
-   depth_image_proc <../depth_image_proc/index.html#http://>
-   image_proc <../image_proc/index.html#http://>
-   image_publisher <../image_publisher/index.html#http://>
-   image_rotate <../image_rotate/index.html#http://>
-   image_view <../image_view/index.html#http://>
-   stereo_image_proc <../stereo_image_proc/index.html#http://>
+   Package information </standards>
 
-Indices and tables
-==================
+1. Packages
+-----------
 
-* :ref:`genindex`
-* :ref:`search`
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Package
+     - Description
+   * - `camera_calibration <https://docs.ros.org/en/rolling/p/camera_calibration/>`_
+     - Calibrates monocular and stereo cameras with a checkerboard, and computes their camera info.
+       See :ref:`Camera Info` for the meaning of the calibration.
+   * - `image_proc <https://docs.ros.org/en/rolling/p/image_proc/>`_
+     - Debayers the raw images of a camera to color and monochrome, and rectifies them: removes the lens distortion.
+       Also resizes, crops and decimates images.
+   * - `stereo_image_proc <https://docs.ros.org/en/rolling/p/stereo_image_proc/>`_
+     - Does what ``image_proc`` does for both cameras of a stereo camera, and computes disparity images and point clouds.
+   * - `depth_image_proc <https://docs.ros.org/en/rolling/p/depth_image_proc/>`_
+     - Processes depth images, from RGB-D cameras like the Kinect or the RealSense, or time-of-flight cameras: point clouds, registration, conversions.
+   * - `image_view <https://docs.ros.org/en/rolling/p/image_view/>`_
+     - Shows images, stereo pairs and disparity images, and saves images and videos. A lightweight alternative to ``rviz2`` and ``rqt_image_view``.
+   * - `image_publisher <https://docs.ros.org/en/rolling/p/image_publisher/>`_
+     - Publishes an image file, a video or a webcam as a camera, with its camera info. Useful for testing.
+   * - `image_rotate <https://docs.ros.org/en/rolling/p/image_rotate/>`_
+     - Rotates and flips images.
+   * - `tracetools_image_pipeline <https://docs.ros.org/en/rolling/p/tracetools_image_pipeline/>`_
+     - Tracepoints for tracing the components with ``ros2_tracing``.
+
+2. A typical pipeline
+---------------------
+
+For a monocular camera:
+
+1. The camera driver publishes ``image_raw``, and ``camera_info`` with the calibration of the camera, computed once with ``camera_calibration``.
+2. ``image_proc`` debayers ``image_raw`` to ``image_mono`` and ``image_color``, and rectifies them to ``image_rect`` and ``image_rect_color``.
+3. Vision algorithms use the rectified images, and ``image_view`` shows them.
+
+For a stereo camera, ``stereo_image_proc`` does the same for the left and right cameras, and adds ``disparity`` and ``points2``.
+For an RGB-D camera, ``depth_image_proc`` converts the depth image to ``points``.
+
+3. Conventions
+--------------
+
+All the packages follow the same conventions:
+
+* **Components**: the C++ nodes are components, which can be loaded in a container to avoid copying the images between processes, and are also available as executables.
+* **Camera info**: the camera info of an image is next to it, in the same namespace: see :ref:`Remapping camera_info Topics`.
+* **Lazy subscriptions**: most components only subscribe to their inputs while something subscribes to their outputs.
+* **Image transport**: images are published and received with ``image_transport``, so compressed transports can be used, with the ``image_transport`` parameter, and ``depth_image_transport`` for depth images.
+* **QoS**: the QoS of the publishers can be changed with QoS overrides: see :ref:`Using QoS Overrides`.
