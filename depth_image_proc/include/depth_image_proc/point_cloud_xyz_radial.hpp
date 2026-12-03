@@ -47,9 +47,11 @@
 namespace depth_image_proc
 {
 
+/// Converts a radial depth image to a point cloud.
 class PointCloudXyzRadialNode : public rclcpp::Node
 {
 public:
+  /// Create the node. It subscribes to its inputs only when its output has subscribers.
   DEPTH_IMAGE_PROC_PUBLIC PointCloudXyzRadialNode(const rclcpp::NodeOptions & options);
 
 private:

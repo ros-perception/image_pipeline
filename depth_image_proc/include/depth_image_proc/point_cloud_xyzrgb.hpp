@@ -50,10 +50,13 @@
 namespace depth_image_proc
 {
 
+/// Combines a registered depth image and a color image into a colored point cloud.
 class PointCloudXyzrgbNode : public rclcpp::Node
 {
 public:
+  /// Create the node. It subscribes to its inputs only when its output has subscribers.
   DEPTH_IMAGE_PROC_PUBLIC PointCloudXyzrgbNode(const rclcpp::NodeOptions & options);
+  /// Stop the subscriptions and wait for the current callback to finish.
   DEPTH_IMAGE_PROC_PUBLIC ~PointCloudXyzrgbNode() override;
 
 private:

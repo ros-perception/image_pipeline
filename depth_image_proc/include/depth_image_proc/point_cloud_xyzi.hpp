@@ -50,9 +50,11 @@ namespace depth_image_proc
 
 namespace enc = sensor_msgs::image_encodings;
 
+/// Combines a depth image and an intensity image into a point cloud with intensity.
 class PointCloudXyziNode : public rclcpp::Node
 {
 public:
+  /// Create the node. It subscribes to its inputs only when its output has subscribers.
   DEPTH_IMAGE_PROC_PUBLIC PointCloudXyziNode(const rclcpp::NodeOptions & options);
 
 private:

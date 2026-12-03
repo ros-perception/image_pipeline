@@ -50,9 +50,11 @@ namespace depth_image_proc
 
 namespace enc = sensor_msgs::image_encodings;
 
+/// Converts a depth image to a point cloud.
 class PointCloudXyzNode : public rclcpp::Node
 {
 public:
+  /// Create the node. It subscribes to its inputs only when its output has subscribers.
   DEPTH_IMAGE_PROC_PUBLIC PointCloudXyzNode(const rclcpp::NodeOptions & options);
 
 private:
