@@ -33,7 +33,6 @@
 #include <chrono>
 #include <limits>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "cv_bridge/cv_bridge.hpp"
@@ -158,7 +157,7 @@ void ImagePublisher::reconfigureCallback()
 void ImagePublisher::doWork()
 {
   // If the image is empty retry loading the image from the filename
-  if (image_.empty() && retry_) {
+  if (image_.empty() && retry_ && !retry_timer_) {
     ImagePublisher::onInit();
   }
   // Transform the image.
@@ -193,6 +192,11 @@ void ImagePublisher::doWork()
 
 void ImagePublisher::onInit()
 {
+  // Cancel a pending retry, for example when the filename is changed meanwhile
+  if (retry_timer_) {
+    retry_timer_->cancel();
+    retry_timer_.reset();
+  }
   RCLCPP_INFO(this->get_logger(), "File name for publishing image is: %s", filename_.c_str());
   try {
     image_ = cv::imread(filename_, cv::IMREAD_COLOR);
@@ -213,9 +217,11 @@ void ImagePublisher::onInit()
       this->get_logger(), "Failed to load image (%s): %s %s %s %i",
       filename_.c_str(), e.err.c_str(), e.func.c_str(), e.file.c_str(), e.line);
     if (retry_) {
+      // Retry from a timer instead of sleeping, so the node keeps spinning meanwhile
       RCLCPP_INFO(get_logger(), "Retrying in %i millisecs", timeout_);
-      std::this_thread::sleep_for(std::chrono::milliseconds(timeout_));
-      ImagePublisher::onInit();
+      retry_timer_ = this->create_wall_timer(
+        std::chrono::milliseconds(timeout_),
+        [this]() {ImagePublisher::onInit();});
     }
     return;
   }

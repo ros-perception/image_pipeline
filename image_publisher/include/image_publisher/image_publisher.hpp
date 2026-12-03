@@ -75,6 +75,7 @@ private:
   cv::VideoCapture cap_;
   cv::Mat image_;
   rclcpp::TimerBase::SharedPtr timer_;
+  rclcpp::TimerBase::SharedPtr retry_timer_;
 
   rclcpp::Node::OnSetParametersCallbackHandle::SharedPtr on_set_parameters_callback_handle_;
 
