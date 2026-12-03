@@ -30,6 +30,8 @@
 #ifndef DEPTH_IMAGE_PROC__CONVERSIONS_HPP_
 #define DEPTH_IMAGE_PROC__CONVERSIONS_HPP_
 
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 
 #include "image_geometry/pinhole_camera_model.hpp"
@@ -50,7 +52,9 @@ void convertDepth(
   const sensor_msgs::msg::Image::ConstSharedPtr & depth_msg,
   sensor_msgs::msg::PointCloud2 & cloud_msg,
   const image_geometry::PinholeCameraModel & model,
-  double invalid_depth = 0.0)
+  double invalid_depth = 0.0,
+  uint32_t decimation_x = 1,
+  uint32_t decimation_y = 1)
 {
   // Use correct principal point from calibration
   float center_x = model.cx();
@@ -72,10 +76,13 @@ void convertDepth(
   sensor_msgs::PointCloud2Iterator<float> iter_y(cloud_msg, "y");
   sensor_msgs::PointCloud2Iterator<float> iter_z(cloud_msg, "z");
 
-  const T * depth_row = reinterpret_cast<const T *>(&depth_msg->data[0]);
-  uint32_t row_step = depth_msg->step / sizeof(T);
-  for (uint32_t v = 0; v < cloud_msg.height; ++v, depth_row += row_step) {
-    for (uint32_t u = 0; u < cloud_msg.width; ++u, ++iter_x, ++iter_y, ++iter_z) {
+  const T * depth_data = reinterpret_cast<const T *>(depth_msg->data.data());
+  const size_t row_step = depth_msg->step / sizeof(T);
+  for (uint32_t row = 0; row < cloud_msg.height; ++row) {
+    const uint32_t v = row * decimation_y;
+    const T * depth_row = depth_data + v * row_step;
+    for (uint32_t col = 0; col < cloud_msg.width; ++col, ++iter_x, ++iter_y, ++iter_z) {
+      const uint32_t u = col * decimation_x;
       T depth = depth_row[u];
 
       // Missing points denoted by NaNs

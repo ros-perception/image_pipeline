@@ -27,7 +27,9 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 
+#include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -37,6 +39,7 @@
 
 #include <depth_image_proc/point_cloud_xyz.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rcl_interfaces/msg/parameter_descriptor.hpp>
 #include <image_proc/utils.hpp>
 #include <image_transport/image_transport.hpp>
 #include <sensor_msgs/image_encodings.hpp>
@@ -63,6 +66,19 @@ PointCloudXyzNode::PointCloudXyzNode(const rclcpp::NodeOptions & options)
   // width/height that would overflow internal size computations.
   // 100 MP is well above any realistic sensor.
   max_pixels_ = this->declare_parameter<int64_t>("max_pixels", 100LL * 1000LL * 1000LL);
+
+  rcl_interfaces::msg::ParameterDescriptor decimation_descriptor;
+  decimation_descriptor.description = "Stride in pixels when sampling the depth image";
+  decimation_descriptor.read_only = true;
+  decimation_descriptor.integer_range.resize(1);
+  auto & range = decimation_descriptor.integer_range.front();
+  range.from_value = 1;
+  range.to_value = std::numeric_limits<uint32_t>::max();
+  range.step = 1;
+  decimation_x_ = static_cast<uint32_t>(
+    this->declare_parameter<int64_t>("decimation_x", 1, decimation_descriptor));
+  decimation_y_ = static_cast<uint32_t>(
+    this->declare_parameter<int64_t>("decimation_y", 1, decimation_descriptor));
 
   // Create publisher with connect callback
   rclcpp::PublisherOptions pub_options;
@@ -147,8 +163,8 @@ void PointCloudXyzNode::depthCb(
 
   auto cloud_msg = std::make_unique<PointCloud2>();
   cloud_msg->header = depth_msg->header;
-  cloud_msg->height = depth_msg->height;
-  cloud_msg->width = depth_msg->width;
+  cloud_msg->height = 1 + (depth_msg->height - 1) / decimation_y_;
+  cloud_msg->width = 1 + (depth_msg->width - 1) / decimation_x_;
   cloud_msg->is_dense = false;
   cloud_msg->is_bigendian = false;
 
@@ -158,7 +174,7 @@ void PointCloudXyzNode::depthCb(
   // Cross-check that the modifier actually allocated enough storage for
   // height*width points. If not (e.g. arithmetic overflow), bail out.
   const size_t expected_cloud_bytes =
-    static_cast<size_t>(num_pixels) * cloud_msg->point_step;
+    static_cast<size_t>(cloud_msg->width) * cloud_msg->height * cloud_msg->point_step;
   if (cloud_msg->data.size() < expected_cloud_bytes) {
     RCLCPP_ERROR(
       get_logger(),
@@ -172,9 +188,11 @@ void PointCloudXyzNode::depthCb(
 
   // Convert Depth Image to Pointcloud
   if (depth_msg->encoding == enc::TYPE_16UC1 || depth_msg->encoding == enc::MONO16) {
-    convertDepth<uint16_t>(depth_msg, *cloud_msg, model_, invalid_depth_);
+    convertDepth<uint16_t>(
+      depth_msg, *cloud_msg, model_, invalid_depth_, decimation_x_, decimation_y_);
   } else if (depth_msg->encoding == enc::TYPE_32FC1) {
-    convertDepth<float>(depth_msg, *cloud_msg, model_, invalid_depth_);
+    convertDepth<float>(
+      depth_msg, *cloud_msg, model_, invalid_depth_, decimation_x_, decimation_y_);
   }
 
   pub_point_cloud_->publish(std::move(cloud_msg));

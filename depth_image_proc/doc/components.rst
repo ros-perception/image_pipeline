@@ -118,6 +118,11 @@ Parameters
    subscribed topics.
  * **invalid_depth** (double, default: 0.0): Value used for replacing invalid depth
    values (if 0.0 the parameter has no effect).
+ * **decimation_x**, **decimation_y** (int, default: 1): Horizontal and vertical
+   sampling strides. Both must be positive and are set at startup. The node
+   samples pixels starting at (0, 0), without averaging, and uses their
+   original coordinates for projection. Output width and height are the input
+   dimensions divided by the respective strides, rounded up.
 
 depth_image_proc::PointCloudXyzRadialNode
 -----------------------------------------
