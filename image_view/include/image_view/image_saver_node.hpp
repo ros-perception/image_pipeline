@@ -60,10 +60,15 @@
 namespace image_view
 {
 
+/// Saves the images of a topic to files, all of them or on request.
+/**
+ * Also available as the ``image_saver`` executable.
+ */
 class ImageSaverNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and subscribe to the input topics.
   explicit ImageSaverNode(const rclcpp::NodeOptions & options);
 
 private:

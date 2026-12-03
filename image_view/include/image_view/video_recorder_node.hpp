@@ -25,10 +25,15 @@
 namespace image_view
 {
 
+/// Records an image topic to a video file.
+/**
+ * Also available as the ``video_recorder`` executable.
+ */
 class VideoRecorderNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and subscribe to the input topics.
   explicit VideoRecorderNode(const rclcpp::NodeOptions & options);
   explicit VideoRecorderNode(const VideoRecorderNode &) = default;
   explicit VideoRecorderNode(VideoRecorderNode &&) = default;
