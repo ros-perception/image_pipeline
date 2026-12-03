@@ -24,7 +24,7 @@ Subscribed Topics
 * **right/camera_info** (sensor_msgs/msg/CameraInfo): Camera info of the right camera, next to ``right/image_rect``.
 
 The camera info topics are next to the image topics: if ``left/image_rect`` is remapped to ``/my_stereo/left/image_rect_color``, the left camera info is ``/my_stereo/left/camera_info``.
-Set ``use_image_transport_camera_info`` to false to remap ``left/camera_info`` and ``right/camera_info`` independently.
+To use camera infos published somewhere else, remap their fully resolved names, for example ``-r /my_stereo/left/camera_info:=/other/left/camera_info``.
 
 The node only subscribes while something subscribes to ``disparity``.
 
@@ -70,8 +70,6 @@ All the matching parameters can be changed at runtime, for example with ``ros2 p
 * **speckle_size** (int, default: 100, from 0 to 1000): Regions of similar disparity smaller than this, in pixels, are removed as noise.
 * **speckle_range** (int, default: 4, from 0 to 31): Largest difference of disparity, in pixels, between neighbors of the same region.
 
-<<<<<<< HEAD
-=======
 *Semi-global block matching only*
 
 * **sgbm_mode** (int, default: 0): Variant of SGBM:
@@ -92,12 +90,9 @@ All the matching parameters can be changed at runtime, for example with ``ros2 p
 * **queue_size** (int, default: 5): Size of the synchronization queue of each topic.
   Raise it if the images arrive much later than the camera infos, for example over a slow network.
 * **image_transport** (string, default: ``raw``): Transport used to subscribe to the left and right images.
-* **use_image_transport_camera_info** (bool, default: true): If true, the camera info topics are next to the image topics.
-  If false, the node subscribes to ``left/camera_info`` and ``right/camera_info``, which can be remapped independently.
 
 .. _PointCloudNode:
 
->>>>>>> e33138c (Improve stereo image proc documentation (#1179))
 stereo_image_proc::PointCloudNode
 ---------------------------------
 

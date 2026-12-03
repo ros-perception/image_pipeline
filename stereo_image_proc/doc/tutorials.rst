@@ -134,13 +134,12 @@ The components find each camera info next to its image: if ``left/image_rect`` i
 
 subscribes to ``/my/left/image``, ``/my/left/camera_info``, ``/my/right/image`` and ``/my/right/camera_info``.
 
-If the camera info is somewhere else, set ``use_image_transport_camera_info`` to false on ``DisparityNode``, and remap ``left/camera_info`` and ``right/camera_info``:
+If the camera info is somewhere else, remap the camera info topics that the node expects, with their fully resolved names:
 
 .. code-block:: console
 
    $ ros2 run stereo_image_proc disparity_node --ros-args \
        -r left/image_rect:=/my/left/image -r right/image_rect:=/my/right/image \
-       -p use_image_transport_camera_info:=false \
-       -r left/camera_info:=/other/left/camera_info -r right/camera_info:=/other/right/camera_info
+       -r /my/left/camera_info:=/other/left/camera_info -r /my/right/camera_info:=/other/right/camera_info
 
 ``PointCloudNode`` always takes the left camera info next to ``left/image_rect_color``, and subscribes to ``right/camera_info``, which can be remapped.

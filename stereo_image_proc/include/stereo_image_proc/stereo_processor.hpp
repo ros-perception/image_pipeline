@@ -307,10 +307,6 @@ public:
     sg_block_matcher_->setDisp12MaxDiff(param);
   }
 
-<<<<<<< HEAD
-  // Do all the work!
-  bool process(
-=======
   /// Rectify and debayer the raw images, and compute the disparity image and the point clouds.
   ///
   /// @param left_raw Raw left image.
@@ -319,8 +315,7 @@ public:
   /// @param output The computed images, disparity image and point clouds.
   /// @param flags Outputs to compute, a combination of the flags above.
   /// @return False if the images could not be processed.
-  [[nodiscard]] bool process(
->>>>>>> e33138c (Improve stereo image proc documentation (#1179))
+  bool process(
     const sensor_msgs::msg::Image::ConstSharedPtr & left_raw,
     const sensor_msgs::msg::Image::ConstSharedPtr & right_raw,
     const image_geometry::StereoCameraModel & model,
