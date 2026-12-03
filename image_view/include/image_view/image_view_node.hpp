@@ -31,6 +31,7 @@
 namespace image_view
 {
 
+<<<<<<< HEAD
 class ThreadSafeImage
 {
   std::mutex mutex_;
@@ -43,10 +44,18 @@ public:
   cv_bridge::CvImageConstPtr pop();
 };
 
+=======
+/// Displays an image topic in a window.
+/**
+ * Subscribes to ``image``, shows it in an OpenCV window and saves the displayed image on a
+ * right-click. Also available as the ``image_view`` executable.
+ */
+>>>>>>> be33f9a (Image view documentation (#1233))
 class ImageViewNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and subscribe to the input topics.
   explicit ImageViewNode(const rclcpp::NodeOptions & options);
   explicit ImageViewNode(const ImageViewNode &) = default;
   explicit ImageViewNode(ImageViewNode &&) = default;
