@@ -37,7 +37,7 @@ def generate_launch_description():
     """Launch description for basic launch of the image_flip."""
     return LaunchDescription([
         launch_ros.actions.Node(
-            package='image_rotate', executable='image_flip',
+            package='image_rotate', executable='image_flip_node',
             output='screen', name='camera_flip',
             remappings=[('image',                'camera/rgb/image_raw'),
                         ('rotated/image',        'camera_rotated/image_rotated')],

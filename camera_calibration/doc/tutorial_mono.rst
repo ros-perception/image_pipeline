@@ -1,78 +1,76 @@
 Tutorial: Monocular Calibration
 ===============================
 
-This tutorial cover using the ``cameracalibrator`` node to calibrate
-a monocular camera with a raw image over ROS 2.
+This tutorial calibrates a monocular camera with ``cameracalibrator``, and sends the calibration to the camera driver.
 
-Before Starting
+Before starting
 ---------------
-Make sure that you have the following:
 
- * A large checkerboard with known dimensions. This tutorial uses a 8x6
-   checkerboard with 108mm squares. Calibration uses the interior vertex
-   points of the checkerboard, so an "9x7" board uses the interior vertex
-   parameter "8x6" as in the example below.
- * A well lit 5m x 5m area clear of obstructions and check board patterns
-   a monocular camera publishing images over ROS.
- * Install ROS 2 and the ``camera_calibration`` package.
+You need:
 
-Finally make sure your camera is publishing images. For instance:
+* A checkerboard with known dimensions, flat and rigid. This tutorial uses an 8x6 checkerboard (9x7 squares) with 108 mm squares:
 
-.. code-block:: bash
+  .. image:: images/check-108.png
+     :width: 40%
+     :alt: an 8x6 checkerboard
 
-    $ ros2 topic list | grep camera
+* A well lit area, with room to move the checkerboard in front of the camera.
+* A camera driver publishing images.
 
-    /camera/camera_info
-    /camera/image_raw
+Check that the camera publishes its images, and that it provides the ``set_camera_info`` service, which receives the calibration:
 
-If you have multiple cameras or are running the driver in its own
-namespace, your topic names may differ.
+.. code-block:: console
 
-Running the Calibration Node
-----------------------------
-To start the calibration you will need to load the image topics that
-will be calibrated:
+   $ ros2 topic list | grep camera
+   /camera/camera_info
+   /camera/image_raw
+   $ ros2 service list | grep set_camera_info
+   /camera/set_camera_info
 
-.. code-block:: bash
+The topics of your camera may be in another namespace.
+If the camera has no ``set_camera_info`` service, you can still calibrate it, see below.
 
-    ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 image:=/camera/image_raw camera:=/camera
+1. Start the calibration
+------------------------
 
-This will open up the calibration window which will highlight the checkerboard:
+Run ``cameracalibrator``, with the size of the checkerboard, and remap its ``image`` topic and its ``camera/set_camera_info`` service to the ones of the camera:
 
-.. figure:: images/mono_0.png
-   :width: 90%
-   :align: center
+.. code-block:: console
 
-If it does not open up the window try the following parameter:
+   $ ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 --ros-args \
+       -r image:=/camera/image_raw -r camera/set_camera_info:=/camera/set_camera_info
 
-.. code-block:: bash
+It checks the services, and opens the calibration window:
 
-    --no-service-check
+.. code-block:: console
 
-If you can't see any colored dots make sure you count the interior vertex points,
-not the squares!
+   Waiting for service camera/set_camera_info ...
+   OK
+   Waiting for service left_camera/set_camera_info ...
+   Service left_camera/set_camera_info not found.
+   Waiting for service right_camera/set_camera_info ...
+   Service right_camera/set_camera_info not found.
 
-Dual Checkerboards
-------------------
-To use multiple checkerboards, give multiple ``--size`` and ``--square`` options
-for additional boards. Make sure the boards have different dimensions, so the
-calibration system can tell them apart.
+The ``left_camera`` and ``right_camera`` services are only used for stereo cameras.
 
-Moving the Checkerboard
------------------------
-In order to get a good calibration you will need to move the checkerboard around
-in the camera frame such that:
+If no service is found, ``cameracalibrator`` exits with ``RuntimeError: no camera service available``.
+If your camera has no ``set_camera_info`` service, add ``--no-service-check`` to the options, before ``--ros-args``, and use **SAVE** instead of **COMMIT** at the end.
 
- * checkerboard on the camera's left, right, top and bottom of field of view
+Hold the checkerboard in front of the camera: the window shows the detected corners in color.
 
-   * X bar - left/right in field of view
-   * Y bar - top/bottom in field of view
-   * Size bar - toward/away and tilt from the camera
- * checkerboard filling the whole field of view
- * checkerboard tilted to the left, right, top and bottom (Skew)
+.. image:: images/mono_0.png
+   :alt: the calibration window with a detected checkerboard
 
-At each step, hold the checkerboard still until the image is highlighted in the
-calibration window.
+If no corners are drawn, check the size of the checkerboard: count the interior corners, not the squares.
+
+2. Move the checkerboard
+------------------------
+
+To get a good calibration, show the checkerboard in the whole field of view of the camera:
+
+* on the left, right, top and bottom of the image (the **X** and **Y** bars),
+* close to the camera, filling most of the image, and far from it (the **Size** bar),
+* tilted to the left, right, top and bottom (the **Skew** bar).
 
 |cal0007| |cal0009| |cal0011|
 
@@ -96,87 +94,112 @@ calibration window.
 .. |cal0012| image:: images/cal0012.png
    :width: 32%
 
-As you move the checkerboard around you will see three bars on the calibration
-sidebar increase in length. When the **CALIBRATE** button lights, you have enough
-data for calibration and can click **CALIBRATE** to see the results.
+Hold the checkerboard still at each position, as moving checkerboards give blurry images.
+Each time the checkerboard is in a new position, the terminal prints a new sample:
 
-Calibration can take about a minute. The windows might be greyed out but just
-wait, it is working.
+.. code-block:: console
 
-.. figure:: images/mono_1.png
-   :width: 90%
-   :align: center
+   *** Added sample 1, p_x = 0.765, p_y = 0.338, p_size = 0.203, skew = 0.111
+   *** Added sample 2, p_x = 0.694, p_y = 0.246, p_size = 0.201, skew = 0.072
 
-Calibration Results
--------------------
-After the calibration is complete you will see the calibration results in the
-terminal and the calibrated image in the calibration window:
+The bars of the sidebar grow as the samples cover more positions, and turn green when their range is covered.
+When all the bars are green, or after 40 samples, the **CALIBRATE** button is enabled:
 
-.. figure:: images/mono_2.png
-   :width: 90%
-   :align: center
+.. image:: images/mono_1.png
+   :alt: the calibration window with the CALIBRATE button enabled
 
-A successful calibration will result in real-world straight edges appearing
-straight in the corrected image.
+3. Calibrate
+------------
 
-A failed calibration usually results in blank or unrecognizable images, or
-images that do not preserve straight edges.
+Click **CALIBRATE**.
+The calibration takes a few seconds, more with many samples.
+When it is done, the terminal prints the calibration, and the window shows the rectified image:
 
-After a successful calibration, you can use the slider at the top of the
-calibration window to change the size of the rectified image. A scale of
-0.0 means that the image is sized so that all pixels in the rectified image
-are valid. The rectified image has no border, but some pixels from the
-original image are discarded. A scale of 1.0 means that all pixels in the
-original image are visible, but the rectified image has black borders where
-there are no input pixels in the original image.
+.. image:: images/mono_2.png
+   :alt: the calibration window showing the rectified image after calibration
 
-.. code-block:: bash
+A good calibration makes straight lines straight in the rectified image.
+The sidebar shows ``lin.``, the linear error: how far the rectified corners of each row of the checkerboard are from a straight line, in pixels.
+Show the checkerboard in several places, in particular close to the corners of the image, where the distortion is the largest: the linear error should stay small, a fraction of a pixel.
 
-    D =  [-0.33758562758914146, 0.11161239414304096, -0.00021819272592442094, -3.029195446330518e-05]
-    K =  [430.21554970319971, 0.0, 306.6913434743704, 0.0, 430.53169252696676, 227.22480030078816, 0.0, 0.0, 1.0]
-    R =  [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-    P =  [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
-    # oST version 5.0 parameters
+The **scale** slider under the image changes the scale of the rectified image.
+At 0, the rectified image only contains valid pixels, and some pixels of the camera are cut out.
+At 100, it contains all the pixels of the camera, with black borders where the rectified image has no pixels.
 
-    [image]
+The calibration printed in the terminal looks like this:
 
-    width
-    640
+.. code-block:: console
 
-    height
-    480
+   **** Calibrating ****
+   mono pinhole calibration...
+   D = [-0.2970275990335524, 0.07971123149750552, 0.001098407300769963, -0.0003346931189877694, 0.0]
+   K = [430.5933552849022, 0.0, 316.3903438587759, 0.0, 432.3707168014214, 240.06875655429062, 0.0, 0.0, 1.0]
+   R = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+   P = [346.99181439770604, 0.0, 314.25984034319123, 0.0, 0.0, 388.53566671492297, 240.8862818102573, 0.0, 0.0, 0.0, 1.0, 0.0]
+   None
+   # oST version 5.0 parameters
 
-    [narrow_stereo/left]
 
-    camera matrix
-    430.215550 0.000000 306.691343
-    0.000000 430.531693 227.224800
-    0.000000 0.000000 1.000000
+   [image]
 
-    distortion
-    -0.337586 0.111612 -0.000218 -0.000030 0.0000
+   width
+   640
 
-    rectification
-    1.000000 0.000000 0.000000
-    0.000000 1.000000 0.000000
-    0.000000 0.000000 1.000000
+   height
+   480
 
-    projection
-    1.000000 0.000000 0.000000 0.000000
-    0.000000 1.000000 0.000000 0.000000
-    0.000000 0.000000 1.000000 0.000000
+   [narrow_stereo]
 
-If you are satisfied with the calibration, click **COMMIT** to send the
-calibration parameters to the camera for permanent storage. The GUI
-exits and you should see "writing calibration data to ..." in the console.
+   camera matrix
+   430.593355 0.000000 316.390344
+   0.000000 432.370717 240.068757
+   0.000000 0.000000 1.000000
 
-Creating a YAML File
---------------------
-The Camera Calibration Parser helps you to create a yml file, which you
-can load with nearly all ros camera driver using the *camera_info_url*
-parameter.
+   distortion
+   -0.297028 0.079711 0.001098 -0.000335 0.000000
 
-Rectifying an image
--------------------
-Simply loading a calibration file does not rectify the image. For
-rectification, use the ``image_proc`` package.
+   rectification
+   1.000000 0.000000 0.000000
+   0.000000 1.000000 0.000000
+   0.000000 0.000000 1.000000
+
+   projection
+   346.991814 0.000000 314.259840 0.000000
+   0.000000 388.535667 240.886282 0.000000
+   0.000000 0.000000 1.000000 0.000000
+
+``D`` holds the distortion coefficients, ``K`` the camera matrix with the focal lengths and the principal point, and ``P`` the projection matrix of the rectified image, which depends on the **scale** slider.
+
+4. Save and commit
+------------------
+
+Click **SAVE** to keep the images and the calibration.
+The terminal prints ``('Wrote calibration data to', '/tmp/calibrationdata.tar.gz')``.
+The archive contains the images of the samples, ``left-0000.png``, ``left-0001.png``, and so on, ``ost.txt``, the calibration printed above, and ``ost.yaml``, the calibration in the format of ``camera_info_manager``:
+
+.. code-block:: console
+
+   $ tar xzf /tmp/calibrationdata.tar.gz ost.yaml
+   $ head -4 ost.yaml
+   image_width: 640
+   image_height: 480
+   camera_name: narrow_stereo
+   camera_matrix:
+
+Click **COMMIT** to send the calibration to the camera driver, with its ``set_camera_info`` service.
+The window closes, and the driver publishes the new calibration in its ``camera_info``:
+
+.. code-block:: console
+
+   $ ros2 topic echo --once /camera/camera_info --field k
+   [430.59335528   0.         316.39034386   0.         432.3707168
+    240.06875655   0.           0.           1.        ]
+   ---
+
+Drivers that use ``camera_info_manager`` also write it in the file of their ``camera_info_url`` parameter, to load it the next time they start.
+If your driver does not keep the calibration, give it the ``ost.yaml`` file from the archive, for example with ``camera_info_url:=file:///path/to/ost.yaml``.
+
+5. Use the calibration
+----------------------
+
+The calibration does not change the images of the camera: use `image_proc <https://docs.ros.org/en/rolling/p/image_proc/>`_ to rectify them with the new ``camera_info``.

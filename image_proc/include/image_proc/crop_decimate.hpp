@@ -42,6 +42,7 @@
 namespace image_proc
 {
 
+/// Values of the ``interpolation`` parameter of CropDecimateNode.
 enum class CropDecimateModes
 {
   CropDecimate_NN = 0,
@@ -55,9 +56,16 @@ using cv_bridge::CvImage;
 using cv_bridge::CvImageConstPtr;
 using cv_bridge::toCvShare;
 
+/// Crops a region of interest of an image and decimates it, and updates the camera info to match.
+/**
+ * Subscribes to ``in/image_raw`` and ``in/camera_info`` and publishes ``out/image_raw``
+ * and ``out/camera_info``.
+ * Also available as the ``crop_decimate_node`` executable.
+ */
 class CropDecimateNode : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and create the ``out`` camera publisher.
   explicit CropDecimateNode(const rclcpp::NodeOptions &);
 
 private:

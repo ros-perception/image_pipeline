@@ -41,10 +41,17 @@
 namespace image_proc
 {
 
+/// Resizes an image and scales its camera info to match.
+/**
+ * Subscribes to ``image/image_raw`` and ``image/camera_info`` and publishes
+ * ``resize/image_raw`` and ``resize/camera_info``.
+ * Also available as the ``resize_node`` executable.
+ */
 class ResizeNode
   : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and create the ``resize`` camera publisher.
   explicit ResizeNode(const rclcpp::NodeOptions &);
 
 protected:

@@ -50,6 +50,7 @@
 namespace image_rotate
 {
 
+/// Parameters of ImageFlipNode.
 struct ImageFlipConfig
 {
   std::string output_frame_id;
@@ -57,9 +58,15 @@ struct ImageFlipConfig
   bool use_camera_info;
 };
 
+/// Rotates an image by a multiple of 90 degrees.
+/**
+ * Subscribes to ``image`` and publishes ``rotated/image`` and the static TF of the rotated
+ * frame. Also available as the ``image_flip_node`` executable.
+ */
 class ImageFlipNode : public rclcpp::Node
 {
 public:
+  /// Declare the parameters and create the ``rotated/image`` publisher.
   IMAGE_ROTATE_PUBLIC ImageFlipNode(rclcpp::NodeOptions options);
 
 private:
