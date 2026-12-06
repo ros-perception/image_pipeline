@@ -16,6 +16,11 @@ cameracalibrator
 Calibrates a monocular or a stereo camera, in a window that shows the images of the camera with the detected checkerboard.
 Node name: ``cameracalibrator``.
 
+By default this executable opens the parameter-driven Qt interface described in
+:doc:`interactive`. Camera topics, board geometry and output location can be changed
+in the window. The service checks, window controls and fixed output path below
+describe the legacy interface, selected with ``--opencv-ui``.
+
 It runs in monocular mode when it receives images on ``image``, and in stereo mode when it receives synchronized images on ``left`` and ``right``.
 
 Subscribed Topics

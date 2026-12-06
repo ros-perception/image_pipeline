@@ -6,22 +6,24 @@ It computes the intrinsics of each camera (the focal lengths, the principal poin
 The result is the ``camera_info`` of each camera, which `image_proc <https://docs.ros.org/en/rolling/p/image_proc/>`_ and `stereo_image_proc <https://docs.ros.org/en/rolling/p/stereo_image_proc/>`_ need to rectify the images.
 It uses the `OpenCV camera calibration <https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html>`_.
 
-For a camera that publishes ``/my_camera/image_raw`` and provides the ``/my_camera/set_camera_info`` service, with an 8x6 checkerboard of 108 mm squares:
+Open the graphical interface, then select camera topics, board dimensions and the
+save location directly in the window:
 
 .. code-block:: console
 
-   $ ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 --ros-args \
-       -r image:=/my_camera/image_raw -r camera/set_camera_info:=/my_camera/set_camera_info
+   $ ros2 run camera_calibration cameracalibrator
 
-.. image:: images/mono_1.png
-   :alt: the calibration window, with a detected checkerboard and the CALIBRATE button enabled
+See :doc:`interactive` for the graphical workflow, ROS parameters, and calculation
+progress. No launch file or camera upload service is required to open the interface.
 
-Follow :doc:`tutorial_mono` or :doc:`tutorial_stereo` to calibrate a camera step by step, and see :doc:`components` for all the options.
+The older :doc:`tutorial_mono` and :doc:`tutorial_stereo` illustrate the legacy
+OpenCV window, available with ``--opencv-ui``. See :doc:`components` for its options.
 
 .. toctree::
    :maxdepth: 2
 
    self
+   interactive
    tutorial_mono
    tutorial_stereo
    components

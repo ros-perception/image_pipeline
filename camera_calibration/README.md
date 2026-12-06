@@ -3,12 +3,17 @@
 `camera_calibration` calibrates monocular and stereo cameras with a checkerboard.
 It computes the `camera_info` of each camera, and sends it to the camera driver or saves it to a file.
 
-For a camera that publishes `/my_camera/image_raw` and provides the `/my_camera/set_camera_info` service, with an 8x6 checkerboard (9x7 squares) of 108 mm squares:
+Open the graphical interface without a launch file:
 
 ```console
-ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.108 --ros-args \
-    -r image:=/my_camera/image_raw -r camera/set_camera_info:=/my_camera/set_camera_info
+ros2 run camera_calibration cameracalibrator
 ```
+
+Select image topics, enter the board's inner-corner dimensions and square size,
+choose an output archive, then click **Apply settings**. The controls update ROS 2
+parameters. During calculation the UI shows the current stage, progress and elapsed
+time. Camera upload services are optional. See [Graphical calibration](doc/interactive.rst)
+for parameter names and stereo settings. Use `--opencv-ui` for the legacy interface.
 
 | Executable | Description |
 | --- | --- |

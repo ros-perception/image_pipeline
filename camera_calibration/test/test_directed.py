@@ -196,6 +196,38 @@ class TestDirected(unittest.TestCase):
         self.assertRaises(CalibrationException, lambda: mc.cal(self.limages))
 
 
+class TestCharuco(unittest.TestCase):
+    def setUp(self):
+        self.board = ChessboardInfo('charuco', 5, 7, 0.04, 0.02, '4x4_50')
+
+    def test_object_points(self):
+        calibrator = MonoCalibrator([self.board], pattern=Patterns.ChArUco)
+        points, = calibrator.mk_object_points([self.board])
+        expected = numpy.array([
+            [x * self.board.dim, y * self.board.dim, 0.0]
+            for y in range(1, self.board.n_rows)
+            for x in range(1, self.board.n_cols)
+        ], dtype=numpy.float32)
+        numpy.testing.assert_allclose(points, expected, rtol=1e-6)
+
+    def test_stereo_sample(self):
+        calibrator = StereoCalibrator([self.board], pattern=Patterns.ChArUco)
+        target = self.board.charuco_board
+        if hasattr(target, 'generateImage'):
+            image = target.generateImage((500, 700), marginSize=20)
+        else:
+            image = target.draw((500, 700), marginSize=20)
+        message = calibrator.br.cv2_to_imgmsg(image, encoding='mono8')
+
+        calibrator.handle_msg((message, message))
+
+        self.assertEqual(len(calibrator.db), 1)
+        left, right, left_ids, right_ids, _ = calibrator.good_corners[0]
+        self.assertEqual(len(left), 24)
+        numpy.testing.assert_array_equal(left, right)
+        numpy.testing.assert_array_equal(left_ids, right_ids)
+
+
 class TestArtificial(unittest.TestCase):
     Setup = collections.namedtuple(
         'Setup', ['pattern', 'cols', 'rows', 'lin_err', 'K_err'])

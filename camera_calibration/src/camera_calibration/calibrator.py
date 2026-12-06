@@ -38,6 +38,9 @@ import math
 import numpy.linalg
 import sensor_msgs.msg
 import tarfile
+import os
+from pathlib import Path
+import tempfile
 from enum import Enum
 from semver import VersionInfo
 
@@ -98,6 +101,12 @@ class ChessboardInfo():
             else:
                 self.charuco_board = cv2.aruco.CharucoBoard_create(
                     self.n_cols, self.n_rows, self.dim, self.marker_size, self.aruco_dict)
+
+    def charuco_chessboard_corners(self):
+        """Return board corners using the API available in this OpenCV version."""
+        if hasattr(self.charuco_board, 'getChessboardCorners'):
+            return self.charuco_board.getChessboardCorners()
+        return self.charuco_board.chessboardCorners
 
 
 # Make all private!!!!!
@@ -534,7 +543,7 @@ class Calibrator():
 
     def mk_object_points(self, boards, use_board_size=False):
         if self.pattern == Patterns.ChArUco:
-            opts = [board.charuco_board.chessboardCorners for board in boards]
+            opts = [board.charuco_chessboard_corners() for board in boards]
             return opts
         opts = []
         for b in boards:
@@ -743,12 +752,31 @@ class Calibrator():
         ])
         return calmessage
 
-    def do_save(self):
-        filename = '/tmp/calibrationdata.tar.gz'
-        tf = tarfile.open(filename, 'w:gz')
-        self.do_tarfile_save(tf)  # Must be overridden in subclasses
-        tf.close()
-        print(("Wrote calibration data to", filename))
+    def do_save(self, filename='/tmp/calibrationdata.tar.gz', progress=None, overwrite=True):
+        """Atomically save samples and YAML calibration to the selected archive."""
+        destination = Path(filename).expanduser()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if not overwrite and destination.exists():
+            raise FileExistsError(str(destination))
+        descriptor, temporary = tempfile.mkstemp(
+            prefix='.' + destination.name + '.', dir=destination.parent)
+        os.close(descriptor)
+        try:
+            with tarfile.open(temporary, 'w:gz') as archive:
+                if progress is None:
+                    self.do_tarfile_save(archive)
+                else:
+                    self.do_tarfile_save(archive, progress=progress)
+            if overwrite:
+                os.replace(temporary, destination)
+            else:
+                # Do not overwrite a file created after the initial existence check.
+                os.link(temporary, destination)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+        print(("Wrote calibration data to", str(destination)))
+        return str(destination)
 
 
 def image_from_archive(archive, name):

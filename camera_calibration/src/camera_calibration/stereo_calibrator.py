@@ -132,12 +132,21 @@ class StereoCalibrator(Calibrator):
             raise CalibrationException("No corners found in images!")
         return good
 
-    def cal_fromcorners(self, good):
+    def cal_fromcorners(self, good, progress=None):
         # Perform monocular calibrations
         lcorners = [(lco, lid, b) for (lco, rco, lid, rid, b) in good]
         rcorners = [(rco, rid, b) for (lco, rco, lid, rid, b) in good]
-        self.l.cal_fromcorners(lcorners)
-        self.r.cal_fromcorners(rcorners)
+
+        def left_progress(stage, completed, total):
+            progress('Left camera: ' + stage, completed, total)
+
+        def right_progress(stage, completed, total):
+            progress('Right camera: ' + stage, completed, total)
+
+        self.l.cal_fromcorners(lcorners, progress=left_progress if progress else None)
+        self.r.cal_fromcorners(rcorners, progress=right_progress if progress else None)
+        if progress:
+            progress('Solving stereo extrinsics (OpenCV)', None, None)
 
         (lipts, ripts, _, _, boards) = zip(*good)
 
@@ -195,6 +204,8 @@ class StereoCalibrator(Calibrator):
                                                 cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 1, 1e-5),
                                             flags=flags)
 
+        if progress:
+            progress('Building stereo rectification maps', None, None)
         self.set_alpha(0.0)
 
     def set_alpha(self, a):
@@ -429,7 +440,7 @@ class StereoCalibrator(Calibrator):
             if lcorners is not None and rcorners is not None and len(lcorners) == len(rcorners):
                 # Add samples only with entire board in view if charuco
                 if self.pattern == Patterns.ChArUco:
-                    if len(lcorners) == lboard.charuco_board.chessboardCorners.shape[0]:
+                    if len(lcorners) == lboard.charuco_chessboard_corners().shape[0]:
                         self.update_db(lgray, rgray, lcorners,
                                        rcorners, lids, rids, lboard)
                 else:
@@ -445,7 +456,7 @@ class StereoCalibrator(Calibrator):
         rv.epierror = epierror
         return rv
 
-    def do_calibration(self, dump=False):
+    def do_calibration(self, dump=False, progress=None):
         # TODO MonoCalibrator collects corners if needed here
         # TODO Needs to be set externally
         self.size = (self.db[0][1].shape[1], self.db[0][1].shape[0])
@@ -455,13 +466,15 @@ class StereoCalibrator(Calibrator):
                         open("/tmp/camera_calibration_%08x.pickle" % random.getrandbits(32), "w"))
         self.l.size = self.size
         self.r.size = self.size
-        self.cal_fromcorners(self.good_corners)
+        self.cal_fromcorners(self.good_corners, progress=progress)
         self.calibrated = True
+        if progress:
+            progress('Calibration complete', 1, 1)
         # DEBUG
         print((self.report()))
         print((self.ost()))
 
-    def do_tarfile_save(self, tf):
+    def do_tarfile_save(self, tf, progress=None):
         """ Write images and calibration solution to a tarfile object """
         ims = ([("left-%04d.png" % i, im) for i, (_, im, _) in enumerate(self.db)] +
                [("right-%04d.png" % i, im) for i, (_, _, im) in enumerate(self.db)])
@@ -477,8 +490,10 @@ class StereoCalibrator(Calibrator):
             ti.mtime = int(time.time())
             tf.addfile(tarinfo=ti, fileobj=s)
 
-        for (name, im) in ims:
+        for index, (name, im) in enumerate(ims):
             taradd(name, cv2.imencode(".png", im)[1].tobytes())
+            if progress:
+                progress('Saving sample images', index + 1, len(ims))
         taradd('left.yaml', self.yaml("/left", self.l))
         taradd('right.yaml', self.yaml("/right", self.r))
         taradd('ost.txt', self.ost())

@@ -62,14 +62,20 @@ def optionsValidCharuco(options, parser):
 
 def main():
     from optparse import OptionParser, OptionGroup
-    parser = OptionParser("%prog --size SIZE1 --square SQUARE1 [ --size SIZE2 --square SQUARE2 ]",
-                          description=None)
+    parser = OptionParser(
+        '%prog [options] [--ros-args ...]',
+        description='Open the graphical camera calibrator. Select topics, board settings and '
+                    'the save location in the window; no launch file or options are required.')
+    parser.add_option(
+        '--opencv-ui', action='store_true', default=False,
+        help='use the legacy OpenCV interface instead of the parameter-driven Qt interface')
     parser.add_option("-c", "--camera_name",
                       type="string", default='narrow_stereo',
                       help="name of the camera to appear in the calibration file")
     group = OptionGroup(
         parser, "Chessboard Options",
-        "You must specify one or more chessboards as pairs of --size and --square options.")
+        "Optional initial board settings, supplied as pairs of --size and --square. "
+        "These settings can also be changed in the graphical interface.")
     group.add_option("-p", "--pattern",
                      type="string", default="chessboard",
                      help="calibration pattern to detect - 'chessboard', 'circles', 'acircles', 'charuco'\n" +
@@ -95,10 +101,11 @@ def main():
         help="allow specified slop (in seconds) when pairing images from unsynchronized stereo cameras")
     group.add_option("--no-service-check",
                      action="store_false", dest="service_check", default=True,
-                     help="disable check for set_camera_info services at startup")
+                     help="legacy OpenCV interface: skip the startup camera service check")
     group.add_option("--queue-size",
                      type="int", default=1,
-                     help="image queue size (default %default, set to 0 for unlimited)")
+                     help="queue setting (default %default); Qt: stereo synchronizer, 1-100; "
+                          "legacy OpenCV: image queue, 0 means unlimited")
     parser.add_option_group(group)
     group = OptionGroup(parser, "Calibration Optimizer Options")
     group.add_option("--fix-principal-point",
@@ -227,12 +234,25 @@ def main():
         checkerboard_flags = cv2.CALIB_CB_FAST_CHECK
 
     rclpy.init()
-    node = OpenCVCalibrationNode(
-        "cameracalibrator", boards, options.service_check, sync, calib_flags, fisheye_calib_flags,
-        pattern, options.camera_name, checkerboard_flags=checkerboard_flags,
-        max_chessboard_speed=options.max_chessboard_speed, queue_size=options.queue_size)
-    node.spin()
-    rclpy.shutdown()
+    try:
+        if options.opencv_ui:
+            node = OpenCVCalibrationNode(
+                "cameracalibrator", boards, options.service_check, sync, calib_flags,
+                fisheye_calib_flags, pattern, options.camera_name,
+                checkerboard_flags=checkerboard_flags,
+                max_chessboard_speed=options.max_chessboard_speed, queue_size=options.queue_size)
+            node.spin()
+        else:
+            from camera_calibration.calibration_gui import run_gui
+            run_gui(
+                boards, pattern=pattern, flags=calib_flags, fisheye_flags=fisheye_calib_flags,
+                camera_name=options.camera_name, checkerboard_flags=checkerboard_flags,
+                max_chessboard_speed=options.max_chessboard_speed,
+                approximate=options.approximate, queue_size=options.queue_size,
+                aruco_dicts=options.aruco_dict)
+    finally:
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":

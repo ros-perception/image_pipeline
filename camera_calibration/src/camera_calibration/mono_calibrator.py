@@ -82,7 +82,7 @@ class MonoCalibrator(Calibrator):
         self.cal_fromcorners(goodcorners)
         self.calibrated = True
 
-    def collect_corners(self, images):
+    def collect_corners(self, images, progress=None):
         """
         :param images: source images containing chessboards
         :type images: list of :class:`cvMat`
@@ -92,19 +92,25 @@ class MonoCalibrator(Calibrator):
         Return [ (corners, ids, ChessboardInfo) ]
         """
         self.size = (images[0].shape[1], images[0].shape[0])
-        corners = [self.get_corners(i) for i in images]
+        corners = []
+        for index, image in enumerate(images):
+            corners.append(self.get_corners(image))
+            if progress:
+                progress('Detecting corners', index + 1, len(images))
 
         goodcorners = [(co, ids, b) for (ok, co, ids, b) in corners if ok]
         if not goodcorners:
             raise CalibrationException("No corners found in images!")
         return goodcorners
 
-    def cal_fromcorners(self, good):
+    def cal_fromcorners(self, good, progress=None):
         """
         :param good: Good corner positions and boards
         :type good: [(corners, ChessboardInfo)]
         """
 
+        if progress:
+            progress('Solving camera intrinsics (OpenCV)', None, None)
         (ipts, ids, boards) = zip(*good)
         opts = self.mk_object_points(boards)
         # If FIX_ASPECT_RATIO flag set, enforce focal lengths have 1/1 ratio
@@ -149,6 +155,8 @@ class MonoCalibrator(Calibrator):
         self.R = numpy.eye(3, dtype=numpy.float64)
         self.P = numpy.zeros((3, 4), dtype=numpy.float64)
 
+        if progress:
+            progress('Building rectification maps', None, None)
         self.set_alpha(0.0)
 
     def set_alpha(self, a):
@@ -368,24 +376,26 @@ class MonoCalibrator(Calibrator):
         rv.linear_error = linear_error
         return rv
 
-    def do_calibration(self, dump=False):
+    def do_calibration(self, dump=False, progress=None):
         if not self.good_corners:
             print("**** Collecting corners for all images! ****")  # DEBUG
             images = [i for (p, i) in self.db]
-            self.good_corners = self.collect_corners(images)
+            self.good_corners = self.collect_corners(images, progress=progress)
         # TODO Needs to be set externally
         self.size = (self.db[0][1].shape[1], self.db[0][1].shape[0])
         # Dump should only occur if user wants it
         if dump:
             pickle.dump((self.is_mono, self.size, self.good_corners),
                         open("/tmp/camera_calibration_%08x.pickle" % random.getrandbits(32), "w"))
-        self.cal_fromcorners(self.good_corners)
+        self.cal_fromcorners(self.good_corners, progress=progress)
         self.calibrated = True
+        if progress:
+            progress('Calibration complete', 1, 1)
         # DEBUG
         print((self.report()))
         print((self.ost()))
 
-    def do_tarfile_save(self, tf):
+    def do_tarfile_save(self, tf, progress=None):
         """ Write images and calibration solution to a tarfile object """
 
         def taradd(name, buf):
@@ -400,8 +410,10 @@ class MonoCalibrator(Calibrator):
             tf.addfile(tarinfo=ti, fileobj=s)
 
         ims = [("left-%04d.png" % i, im) for i, (_, im) in enumerate(self.db)]
-        for (name, im) in ims:
+        for index, (name, im) in enumerate(ims):
             taradd(name, cv2.imencode(".png", im)[1].tobytes())
+            if progress:
+                progress('Saving sample images', index + 1, len(ims))
         taradd('ost.yaml', self.yaml())
         taradd('ost.txt', self.ost())
 
