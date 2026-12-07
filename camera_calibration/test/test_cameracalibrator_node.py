@@ -28,8 +28,13 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
+from camera_calibration import camera_calibrator
+from camera_calibration.calibrator import CalibrationException
 from camera_calibration.nodes import cameracalibrator
+import cv2
 import pytest
 
 
@@ -64,3 +69,55 @@ def test_main_does_not_shutdown_inactive_context(monkeypatch):
 
 def test_main_shuts_down_active_context(monkeypatch):
     _run_main(monkeypatch, shutdown_during_spin=False)
+
+
+@pytest.mark.parametrize('error', [
+    CalibrationException('No corners found in images'),
+    NotImplementedError("Can't perform fisheye calibration with ChArUco board"),
+    cv2.error('Calibration did not converge'),
+])
+def test_gui_calibration_can_retry_after_expected_error(monkeypatch, error):
+    """Log the failure from the Calibrate button without clearing its samples."""
+    class CalibrationGuiWithoutRos(camera_calibrator.OpenCVCalibrationNode):
+
+        def __init__(self, calibrator, logger):
+            self.c = calibrator
+            self.displaywidth = 640
+            self._last_display = object()
+            self.buttons = Mock()
+            self.queue_display = Mock()
+            self.get_logger = Mock(return_value=logger)
+
+    samples = [object()]
+    calibrator = SimpleNamespace(
+        db=samples, goodenough=True, calibrated=False, do_calibration=Mock(side_effect=error)
+    )
+    logger = Mock()
+    node = CalibrationGuiWithoutRos(calibrator, logger)
+
+    def succeed():
+        calibrator.calibrated = True
+
+    # Run the calibration worker inline, without opening a window or calling ROS services.
+    def inline_worker(target, **kwargs):
+        return SimpleNamespace(start=target)
+
+    monkeypatch.setattr(camera_calibrator.threading, 'Thread', inline_worker)
+
+    def click_calibrate():
+        node.on_mouse(cv2.EVENT_LBUTTONDOWN, 641, 230, 0, None)
+
+    click_calibrate()
+
+    logger.error.assert_called_once()
+    assert str(error) in logger.error.call_args.args[0]
+    assert not calibrator.calibrated
+    assert calibrator.db is samples
+    assert len(calibrator.db) == 1
+
+    calibrator.do_calibration.side_effect = succeed
+    click_calibrate()
+
+    assert calibrator.do_calibration.call_count == 2
+    assert calibrator.calibrated
+    logger.error.assert_called_once()
