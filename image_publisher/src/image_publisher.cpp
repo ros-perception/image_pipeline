@@ -106,7 +106,7 @@ ImagePublisher::ImagePublisher(
           call_reconfigure = true;
         } else if (parameter.get_name() == "camera_info_url") {
           camera_info_url_ = parameter.as_string();
-          RCLCPP_INFO(get_logger(), "Reset camera_info_rul as '%s'", camera_info_url_.c_str());
+          RCLCPP_INFO(get_logger(), "Reset camera_info_url as '%s'", camera_info_url_.c_str());
           call_reconfigure = true;
         }
       }
@@ -139,16 +139,24 @@ void ImagePublisher::reconfigureCallback()
     "",
     rclcpp::SystemDefaultsQoS(),
     "");
+  // Use the camera info generated from the image unless a calibration is loaded
+  camera_info_ = default_camera_info_;
   if (!camera_info_url_.empty()) {
     RCLCPP_INFO(get_logger(), "camera_info_url: %s", camera_info_url_.c_str());
     try {
-      c.validateURL(camera_info_url_);
-      c.loadCameraInfo(camera_info_url_);
-      camera_info_ = c.getCameraInfo();
-    } catch (cv::Exception & e) {
+      if (c.validateURL(camera_info_url_) && c.loadCameraInfo(camera_info_url_)) {
+        camera_info_ = c.getCameraInfo();
+      } else {
+        RCLCPP_WARN(
+          get_logger(), "Failed to load the camera calibration from '%s', "
+          "publishing the camera info generated from the image instead",
+          camera_info_url_.c_str());
+      }
+    } catch (const std::exception & e) {
       RCLCPP_ERROR(
-        this->get_logger(), "camera calibration failed to load: %s %s %s %i",
-        e.err.c_str(), e.func.c_str(), e.file.c_str(), e.line);
+        get_logger(), "Failed to load the camera calibration from '%s': %s, "
+        "publishing the camera info generated from the image instead",
+        camera_info_url_.c_str(), e.what());
     }
   } else {
     RCLCPP_INFO(get_logger(), "no camera_info_url exist");
@@ -257,6 +265,7 @@ void ImagePublisher::onInit()
   camera_info_.r = {1, 0, 0, 0, 1, 0, 0, 0, 1};
   camera_info_.p = {f_approx, 0, static_cast<float>(camera_info_.width / 2), 0, 0, f_approx,
     static_cast<float>(camera_info_.height / 2), 0, 0, 0, 1, 0};
+  default_camera_info_ = camera_info_;
 
   ImagePublisher::reconfigureCallback();
 }
