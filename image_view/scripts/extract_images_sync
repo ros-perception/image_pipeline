@@ -42,7 +42,9 @@ import cv_bridge
 import rclpy
 
 from rclpy.node import Node
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import Image
 from message_filters import ApproximateTimeSynchronizer, TimeSynchronizer, Subscriber
 
@@ -65,7 +67,9 @@ class ExtractImagesSync(Node):
         self.sec_per_frame = self.declare_parameter(
             'sec_per_frame', 0.0).value
 
-        img_topics = self.declare_parameter('inputs', None).value
+        # A single topic or a list of topics
+        img_topics = self.declare_parameter(
+            'inputs', descriptor=ParameterDescriptor(dynamic_typing=True)).value
 
         if img_topics is None:
             self.get_logger().warning("""\
@@ -121,10 +125,11 @@ Typical command-line usage:
         self.seq = seq + 1
 
 def main(args=None):
-    rclpy.init(args=args)
-    extractor = ExtractImagesSync()
-    rclpy.spin(extractor)
-    rclpy.shutdown()
+    try:
+        with rclpy.init(args=args):
+            rclpy.spin(ExtractImagesSync())
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
 
 if __name__ == '__main__':
     main()
