@@ -6,9 +6,9 @@ the major changes between distributions
 
 Changes in Jazzy Jalisco
 ------------------------
-There are several major change between ``Iron`` and ``Jazzy``:
+There are several major changes between ``Iron`` and ``Jazzy``:
 
- * All components now properly support ``image_transport`` paramter,
+ * All components now properly support ``image_transport`` parameter,
    or ``depth_image_transport`` parameter if the topic is a depth image.
    In most places, this consists of simply adding the parameter, or making
    the parameter work, however two cases should be noted where the
@@ -16,7 +16,7 @@ There are several major change between ``Iron`` and ``Jazzy``:
 
    * image_view::ExtractImages: incorrectly named parameter ``transport``
      was renamed to more consistent ``image_transport``.
-   * imaeg_view::StereoView: incorrectly named parameter ``transport``
+   * image_view::StereoView: incorrectly named parameter ``transport``
      was renamed to more consistent ``image_transport``.
 
  * Improvements to QoS support:
@@ -38,7 +38,7 @@ There are several major change between ``Iron`` and ``Jazzy``:
    ``rgb/image_rect_color`` to ``rgb/image_raw`` to make clear that the
    unrectified camera projection matrix is used, and for consistency with
    other radial nodes.
- * The boolen parameter ``full_dp`` from the DisparityNode has been deleted
-   and a new integer parameter ``sgbm_mode`` added to enable all the 
+ * The boolean parameter ``full_dp`` from the DisparityNode has been deleted
+   and a new integer parameter ``sgbm_mode`` added to enable all the
    variations of the stereo matching algorithm SGBM available from the
    OpenCV library.
