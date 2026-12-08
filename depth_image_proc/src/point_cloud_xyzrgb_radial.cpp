@@ -143,6 +143,7 @@ void PointCloudXyzrgbRadialNode::imageCb(
 
   // Check if the input image has to be resized
   Image::ConstSharedPtr rgb_msg = rgb_msg_in;
+  CameraInfo::ConstSharedPtr info = info_msg;
   if (depth_msg->width != rgb_msg->width || depth_msg->height != rgb_msg->height) {
     if (depth_msg->width == 0 || rgb_msg->width == 0 ||
       depth_msg->height == 0 || rgb_msg->height == 0)
@@ -184,6 +185,7 @@ void PointCloudXyzrgbRadialNode::imageCb(
     info_msg_tmp.p[5] *= ratio;
     info_msg_tmp.p[6] *= ratio;
     model_.fromCameraInfo(info_msg_tmp);
+    info = std::make_shared<CameraInfo>(info_msg_tmp);
 
     cv_bridge::CvImageConstPtr cv_ptr;
     try {
@@ -212,22 +214,17 @@ void PointCloudXyzrgbRadialNode::imageCb(
       rgb_msg =
         cv_bridge::toCvCopy(cv_rsz.toImageMsg(), sensor_msgs::image_encodings::RGB8)->toImageMsg();
     }
-
-    RCLCPP_ERROR(
-      get_logger(), "Depth resolution (%ux%u) does not match RGB resolution (%ux%u)",
-      depth_msg->width, depth_msg->height, rgb_msg->width, rgb_msg->height);
-    return;
   } else {
     rgb_msg = rgb_msg_in;
   }
 
-  if (info_msg->d != D_ || info_msg->k != K_ || width_ != info_msg->width ||
-    height_ != info_msg->height)
+  if (info->d != D_ || info->k != K_ || width_ != info->width ||
+    height_ != info->height)
   {
-    D_ = info_msg->d;
-    K_ = info_msg->k;
-    width_ = info_msg->width;
-    height_ = info_msg->height;
+    D_ = info->d;
+    K_ = info->k;
+    width_ = info->width;
+    height_ = info->height;
     transform_ = initMatrix(cv::Mat_<double>(3, 3, &K_[0]), cv::Mat(D_), width_, height_, true);
   }
 
