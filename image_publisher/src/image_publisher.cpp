@@ -232,11 +232,11 @@ void ImagePublisher::onInit()
   // FLIP_HORIZONTAL == 1, FLIP_VERTICAL == 0 or FLIP_BOTH == -1
   flip_image_ = true;
   if (flip_horizontal_ && flip_vertical_) {
-    flip_value_ = 0;  // flip both, horizontal and vertical
+    flip_value_ = -1;  // flip both, horizontal and vertical
   } else if (flip_horizontal_) {
     flip_value_ = 1;
   } else if (flip_vertical_) {
-    flip_value_ = -1;
+    flip_value_ = 0;
   } else {
     flip_image_ = false;
   }
