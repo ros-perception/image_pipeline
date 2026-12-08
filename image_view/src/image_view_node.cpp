@@ -70,6 +70,25 @@
 namespace image_view
 {
 
+namespace
+{
+
+bool isNumber(const rclcpp::ParameterValue & value)
+{
+  return value.get_type() == rclcpp::ParameterType::PARAMETER_DOUBLE ||
+         value.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER;
+}
+
+double toDouble(const rclcpp::ParameterValue & value)
+{
+  if (value.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER) {
+    return static_cast<double>(value.get<int64_t>());
+  }
+  return value.get<double>();
+}
+
+}  // namespace
+
 ImageViewNode::ImageViewNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("image_view_node", options)
 {
@@ -122,19 +141,24 @@ ImageViewNode::ImageViewNode(const rclcpp::NodeOptions & options)
   colormap_ = this->declare_parameter<int>(
     colormap_paramDescriptor.name, -1, colormap_paramDescriptor);
 
+  // Accept both integers and doubles, e.g. max_image_value:=5 or max_image_value:=5.5
   rcl_interfaces::msg::ParameterDescriptor min_image_value_paramDescriptor;
   min_image_value_paramDescriptor.name = "min_image_value";
-  min_image_value_paramDescriptor.type = rcl_interfaces::msg::ParameterType::PARAMETER_DOUBLE;
   min_image_value_paramDescriptor.description = "Minimum image value for scaling depth/float image";
-  min_image_value_ = this->declare_parameter(
-    min_image_value_paramDescriptor.name, 0, min_image_value_paramDescriptor);
+  min_image_value_paramDescriptor.dynamic_typing = true;
+  min_image_value_ = toDouble(
+    this->declare_parameter(
+      min_image_value_paramDescriptor.name, rclcpp::ParameterValue(0.0),
+      min_image_value_paramDescriptor));
 
   rcl_interfaces::msg::ParameterDescriptor max_image_value_paramDescriptor;
   max_image_value_paramDescriptor.name = "max_image_value";
-  max_image_value_paramDescriptor.type = rcl_interfaces::msg::ParameterType::PARAMETER_DOUBLE;
-  max_image_value_paramDescriptor.description = "Minimum image value for scaling depth/float image";
-  max_image_value_ = this->declare_parameter(
-    max_image_value_paramDescriptor.name, 0, max_image_value_paramDescriptor);
+  max_image_value_paramDescriptor.description = "Maximum image value for scaling depth/float image";
+  max_image_value_paramDescriptor.dynamic_typing = true;
+  max_image_value_ = toDouble(
+    this->declare_parameter(
+      max_image_value_paramDescriptor.name, rclcpp::ParameterValue(0.0),
+      max_image_value_paramDescriptor));
 
   if (g_gui) {
     window_thread_ = std::thread(&ImageViewNode::windowThread, this);
@@ -329,13 +353,16 @@ ImageViewNode::paramCallback(const std::vector<rclcpp::Parameter> & parameters)
       std::lock_guard<std::mutex> lock(param_mutex_);
       colormap_ = parameter.as_int();
       break;
-    } else if (parameter.get_name() == "min_image_value") {
+    } else if (parameter.get_name().ends_with("_image_value")) {  // min_ or max_
+      if (!isNumber(parameter.get_parameter_value())) {
+        result.successful = false;
+        result.reason = parameter.get_name() + " must be a number";
+        break;
+      }
       std::lock_guard<std::mutex> lock(param_mutex_);
-      min_image_value_ = parameter.as_int();
-      break;
-    } else if (parameter.get_name() == "max_image_value") {
-      std::lock_guard<std::mutex> lock(param_mutex_);
-      max_image_value_ = parameter.as_int();
+      double & value =
+        parameter.get_name() == "min_image_value" ? min_image_value_ : max_image_value_;
+      value = toDouble(parameter.get_parameter_value());
       break;
     }
   }
