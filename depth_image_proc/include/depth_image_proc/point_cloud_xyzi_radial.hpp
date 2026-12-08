@@ -56,9 +56,11 @@ using SyncPolicy =
   sensor_msgs::msg::Image,
   sensor_msgs::msg::CameraInfo>;
 
+/// Combines a radial depth image and an intensity image into a point cloud with intensity.
 class PointCloudXyziRadialNode : public rclcpp::Node
 {
 public:
+  /// Create the node. It subscribes to its inputs only when its output has subscribers.
   DEPTH_IMAGE_PROC_PUBLIC PointCloudXyziRadialNode(const rclcpp::NodeOptions & options);
 
 private:

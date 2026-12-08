@@ -3,14 +3,7 @@
 <package format="3">
   <name>depth_image_proc</name>
   <version>8.0.2</version>
-  <description>
-
-     Contains components for processing depth images such as those
-     produced by OpenNI camera. Functions include creating disparity
-     images and point clouds, as well as registering (reprojecting)
-     a depth image into another camera frame.
-
-  </description>
+  <description>Contains components for processing depth images such as those produced by OpenNI camera. Functions include creating disparity images and point clouds, as well as registering (reprojecting) a depth image into another camera frame.</description>
 
   <maintainer email="vincent.rabaud@gmail.com">Vincent Rabaud</maintainer>
   <maintainer email="chris.ye@intel.com">Chris Ye</maintainer>
@@ -18,7 +11,7 @@
   <maintainer email="mfergs7@gmail.com">Michael Ferguson</maintainer>
 
   <license>BSD</license>
-  <url type="website">https://index.ros.org/p/depth_image_proc/</url>
+  <url type="website">https://docs.ros.org/en/rolling/p/depth_image_proc/</url>
   <url type="bugtracker">https://github.com/ros-perception/image_pipeline/issues</url>
   <url type="repository">https://github.com/ros-perception/image_pipeline</url>
   <author>Patrick Mihelich</author>
@@ -47,5 +40,6 @@
 
   <export>
     <build_type>ament_cmake</build_type>
+    <rosdoc2>rosdoc2.yaml</rosdoc2>
   </export>
 </package>

@@ -38,28 +38,37 @@
 namespace depth_image_proc
 {
 
-// Encapsulate differences between processing float and uint16_t depths
+/// Encapsulate differences between processing float and uint16_t depths.
 template<typename T>
 struct DepthTraits {};
 
+/// Depths in millimeters, as 16UC1 images, where 0 is an invalid depth.
 template<>
 struct DepthTraits<uint16_t>
 {
+  /// Return true if the depth is valid, not 0.
   [[nodiscard]] static constexpr bool valid(uint16_t depth) {return depth != 0;}
-  static constexpr float toMeters(uint16_t depth) {return depth * 0.001f;}   // originally mm
+  /// Convert a depth in millimeters to meters.
+  static constexpr float toMeters(uint16_t depth) {return depth * 0.001f;}
+  /// Convert a depth in meters to millimeters, rounded.
   static constexpr uint16_t fromMeters(float depth) {return (depth * 1000.0f) + 0.5f;}
-  // Do nothing - already zero-filled
+  /// Fill a buffer with invalid depths. Does nothing, as new buffers are already zero-filled.
   static inline void initializeBuffer(std::vector<uint8_t> & buffer) {(void) buffer;}
 };
 
+/// Depths in meters, as 32FC1 images, where NaN and infinite values are invalid depths.
 template<>
 struct DepthTraits<float>
 {
-  // Not constexpr: std::isfinite only becomes constexpr in C++23 (P0533).
+  /// Return true if the depth is valid, finite.
+  /// Not constexpr: std::isfinite only becomes constexpr in C++23 (P0533).
   [[nodiscard]] static inline bool valid(float depth) {return std::isfinite(depth);}
+  /// Return the depth, already in meters.
   static constexpr float toMeters(float depth) {return depth;}
+  /// Return the depth, already in meters.
   static constexpr float fromMeters(float depth) {return depth;}
 
+  /// Fill a buffer of floats with NaN, the invalid depth.
   static inline void initializeBuffer(std::vector<uint8_t> & buffer)
   {
     float * start = reinterpret_cast<float *>(&buffer[0]);
