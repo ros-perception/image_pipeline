@@ -41,6 +41,7 @@ import tarfile
 import time
 
 from camera_calibration.calibrator import (
+    _is_non_collinear,
     CalibrationException,
     Calibrator,
     CAMERA_MODEL,
@@ -66,6 +67,21 @@ class StereoDrawable(ImageDrawable):
 
 
 # TODO Replicate MonoCalibrator improvements in stereo
+
+
+def _select_farthest_points(pts_xy, count):
+    pts = numpy.asarray(pts_xy, dtype=numpy.float64)
+    centroid = pts.mean(axis=0)
+    first = int(numpy.argmax(numpy.sum((pts - centroid) ** 2, axis=1)))
+    selected = [first]
+    min_sq_dist = numpy.sum((pts - pts[first]) ** 2, axis=1)
+    for _ in range(1, count):
+        next_idx = int(numpy.argmax(min_sq_dist))
+        selected.append(next_idx)
+        sq_dist = numpy.sum((pts - pts[next_idx]) ** 2, axis=1)
+        min_sq_dist = numpy.minimum(min_sq_dist, sq_dist)
+    selected.sort()
+    return numpy.asarray(selected, dtype=int)
 
 
 class StereoCalibrator(Calibrator):
@@ -148,9 +164,42 @@ class StereoCalibrator(Calibrator):
         self.l.cal_fromcorners(lcorners)
         self.r.cal_fromcorners(rcorners)
 
-        (lipts, ripts, _, _, boards) = zip(*good)
-
-        opts = self.mk_object_points(boards, True)
+        if self.pattern == Patterns.ChArUco:
+            opts = []
+            matched_lipts = []
+            matched_ripts = []
+            for lco, rco, lid, rid, b in good:
+                if lid is None or rid is None:
+                    continue
+                lid_flat = numpy.asarray(lid, dtype=int).reshape(-1)
+                rid_flat = numpy.asarray(rid, dtype=int).reshape(-1)
+                common_ids, l_idx, r_idx = numpy.intersect1d(
+                    lid_flat, rid_flat, return_indices=True
+                )
+                if len(common_ids) <= 5:
+                    continue
+                board_corners = numpy.asarray(
+                    b.charuco_chessboard_corners(), dtype=numpy.float32
+                ).reshape(-1, 3)
+                selected_board = board_corners[common_ids]
+                if not _is_non_collinear(selected_board[:, :2]):
+                    continue
+                opts.append(selected_board.reshape(-1, 1, 3))
+                matched_lipts.append(
+                    numpy.asarray(lco, dtype=numpy.float32).reshape(-1, 2)[l_idx].reshape(-1, 1, 2)
+                )
+                matched_ripts.append(
+                    numpy.asarray(rco, dtype=numpy.float32).reshape(-1, 2)[r_idx].reshape(-1, 1, 2)
+                )
+            if not opts:
+                raise CalibrationException(
+                    'Not enough common ChArUco corners found in stereo image pairs!'
+                )
+            lipts = matched_lipts
+            ripts = matched_ripts
+        else:
+            (lipts, ripts, _, _, boards) = zip(*good)
+            opts = self.mk_object_points(boards, True)
 
         flags = cv2.CALIB_FIX_INTRINSIC
 
@@ -196,15 +245,23 @@ class StereoCalibrator(Calibrator):
                 print('ERROR: You need OpenCV >3 to use fisheye camera model')
                 sys.exit()
             else:
-                # WARNING: cv2.fisheye.stereoCalibrate wants float64 points
-                lipts64 = numpy.asarray(lipts, dtype=numpy.float64)
-                lipts = lipts64
-                ripts64 = numpy.asarray(ripts, dtype=numpy.float64)
-                ripts = ripts64
-                opts64 = numpy.asarray(opts, dtype=numpy.float64)
-                opts = opts64
+                # WARNING: cv2.fisheye.stereoCalibrate wants float64 points with equal counts
+                # per view.
+                lipts = [numpy.asarray(p, dtype=numpy.float64).reshape(-1, 1, 2) for p in lipts]
+                ripts = [numpy.asarray(p, dtype=numpy.float64).reshape(-1, 1, 2) for p in ripts]
+                opts = [numpy.asarray(o, dtype=numpy.float64).reshape(-1, 1, 3) for o in opts]
 
-                cv2.fisheye.stereoCalibrate(
+                counts = [len(o) for o in opts]
+                if len(set(counts)) > 1:
+                    min_count = min(counts)
+                    for i, count in enumerate(counts):
+                        if count > min_count:
+                            idx = _select_farthest_points(opts[i][:, 0, :2], min_count)
+                            opts[i] = opts[i][idx]
+                            lipts[i] = lipts[i][idx]
+                            ripts[i] = ripts[i][idx]
+
+                ret_values = cv2.fisheye.stereoCalibrate(
                     opts,
                     lipts,
                     ripts,
@@ -219,6 +276,7 @@ class StereoCalibrator(Calibrator):
                     criteria=(cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 1, 1e-5),
                     flags=flags,
                 )
+                print(f'Stereo RMS re-projection error: {ret_values[0]}')
 
         self.set_alpha(0.0)
 
@@ -401,10 +459,23 @@ class StereoCalibrator(Calibrator):
 
         Mainly for use in tests.
         """
-        lcorners = self.downsample_and_detect(limage)[1]
-        rcorners = self.downsample_and_detect(rimage)[1]
+        _, lcorners, _, lids, _, _ = self.downsample_and_detect(limage)
+        _, rcorners, _, rids, _, _ = self.downsample_and_detect(rimage)
         if lcorners is None or rcorners is None:
             return None
+
+        if self.pattern == Patterns.ChArUco:
+            if lids is None or rids is None:
+                return None
+            common_ids, l_idx, r_idx = numpy.intersect1d(
+                numpy.asarray(lids, dtype=int).reshape(-1),
+                numpy.asarray(rids, dtype=int).reshape(-1),
+                return_indices=True,
+            )
+            if len(common_ids) == 0:
+                return None
+            lcorners = lcorners[l_idx]
+            rcorners = rcorners[r_idx]
 
         lundistorted = self.l.undistort_points(lcorners)
         rundistorted = self.r.undistort_points(rcorners)
