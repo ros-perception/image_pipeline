@@ -114,6 +114,15 @@ class ChessboardInfo:
 
 
 # Make all private!!!!!
+def _is_non_collinear(pts_xy):
+    pts = numpy.asarray(pts_xy, dtype=numpy.float64)
+    if len(pts) < 3:
+        return False
+    centered = pts - pts.mean(axis=0)
+    singular_values = numpy.linalg.svd(centered, compute_uv=False)
+    return singular_values[0] > 0.0 and singular_values[1] > 1e-5 * singular_values[0]
+
+
 def lmin(seq1, seq2):
     """Pairwise minimum of two sequences."""
     return [min(a, b) for (a, b) in zip(seq1, seq2)]
@@ -336,7 +345,16 @@ def _get_charuco_corners(img, board, refine):
             marker_corners, marker_ids, img, board.charuco_board, minMarkers=1
         )
 
-    return ((square_corners is not None) and (len(square_corners) > 5), square_corners, ids)
+    if square_corners is not None and len(square_corners) > 0:
+        square_corners = square_corners.reshape(-1, 1, 2)
+    if ids is not None and len(ids) > 0:
+        ids = ids.reshape(-1, 1)
+
+    return (
+        (square_corners is not None) and (ids is not None) and (len(square_corners) > 5),
+        square_corners,
+        ids,
+    )
 
 
 def _get_circles(img, board, pattern):
@@ -566,7 +584,7 @@ class Calibrator:
 
     def mk_object_points(self, boards, use_board_size=False):
         if self.pattern == Patterns.ChArUco:
-            opts = [board.charuco_chessboard_corners() for board in boards]
+            opts = [board.charuco_chessboard_corners().reshape(-1, 1, 3) for board in boards]
             return opts
         opts = []
         for b in boards:

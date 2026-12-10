@@ -40,6 +40,7 @@ import tarfile
 import time
 
 from camera_calibration.calibrator import (
+    _is_non_collinear,
     CalibrationException,
     Calibrator,
     CAMERA_MODEL,
@@ -113,16 +114,12 @@ class MonoCalibrator(Calibrator):
         # If FIX_ASPECT_RATIO flag set, enforce focal lengths have 1/1 ratio
         intrinsics_in = numpy.eye(3, dtype=numpy.float64)
 
-        if self.pattern == Patterns.ChArUco:
-            if self.camera_model == CAMERA_MODEL.FISHEYE:
-                raise NotImplementedError("Can't perform fisheye calibration with ChArUco board")
-
+        if self.pattern == Patterns.ChArUco and self.camera_model == CAMERA_MODEL.PINHOLE:
             reproj_err, self.intrinsics, self.distortion, rvecs, tvecs = (
                 cv2.aruco.calibrateCameraCharuco(
                     ipts, ids, boards[0].charuco_board, self.size, intrinsics_in, None
                 )
             )
-
         elif self.camera_model == CAMERA_MODEL.PINHOLE:
             print('mono pinhole calibration...')
             reproj_err, self.intrinsics, dist_coeffs, rvecs, tvecs = cv2.calibrateCamera(
@@ -140,10 +137,27 @@ class MonoCalibrator(Calibrator):
         elif self.camera_model == CAMERA_MODEL.FISHEYE:
             print('mono fisheye calibration...')
             # WARNING: cv2.fisheye.calibrate wants float64 points
-            ipts64 = numpy.asarray(ipts, dtype=numpy.float64)
-            ipts = ipts64
-            opts64 = numpy.asarray(opts, dtype=numpy.float64)
-            opts = opts64
+            if self.pattern == Patterns.ChArUco:
+                valid_opts = []
+                valid_ipts = []
+                for o, co, c_ids in zip(opts, ipts, ids):
+                    if c_ids is None:
+                        continue
+                    c_ids_flat = numpy.asarray(c_ids, dtype=int).reshape(-1)
+                    if len(c_ids_flat) <= 5:
+                        continue
+                    selected_board = o.reshape(-1, 3)[c_ids_flat]
+                    if not _is_non_collinear(selected_board[:, :2]):
+                        continue
+                    valid_opts.append(selected_board.reshape(-1, 1, 3).astype(numpy.float64))
+                    valid_ipts.append(numpy.asarray(co, dtype=numpy.float64).reshape(-1, 1, 2))
+                if not valid_opts:
+                    raise CalibrationException('No valid ChArUco corners found in images!')
+                opts = valid_opts
+                ipts = valid_ipts
+            else:
+                opts = [numpy.asarray(o, dtype=numpy.float64).reshape(-1, 1, 3) for o in opts]
+                ipts = [numpy.asarray(co, dtype=numpy.float64).reshape(-1, 1, 2) for co in ipts]
             reproj_err, self.intrinsics, self.distortion, rvecs, tvecs = cv2.fisheye.calibrate(
                 opts, ipts, self.size, intrinsics_in, None, flags=self.fisheye_calib_flags
             )
@@ -204,7 +218,11 @@ class MonoCalibrator(Calibrator):
             return cv2.undistortPoints(src, self.intrinsics, self.distortion, R=self.R, P=self.P)
         elif self.camera_model == CAMERA_MODEL.FISHEYE:
             return cv2.fisheye.undistortPoints(
-                src, self.intrinsics, self.distortion, R=self.R, P=self.P
+                numpy.asarray(src).reshape(-1, 1, 2),
+                self.intrinsics,
+                self.distortion,
+                R=self.R,
+                P=self.P,
             )
 
     def as_message(self):
