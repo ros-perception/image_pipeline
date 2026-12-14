@@ -124,7 +124,15 @@ ImageRotateNode::ImageRotateNode(const rclcpp::NodeOptions & options)
   config_.input_frame_id = this->declare_parameter("input_frame_id", std::string(""));
   config_.use_camera_info = this->declare_parameter("use_camera_info", true);
   config_.max_angular_rate = this->declare_parameter("max_angular_rate", 10.0);
-  config_.output_image_size = this->declare_parameter("output_image_size", 2.0);
+  // The output size is interpolated between 4 sizes, so it must be between 0 and 3
+  rcl_interfaces::msg::ParameterDescriptor output_image_size_descriptor;
+  output_image_size_descriptor.description =
+    "Size of the output image: 0 no black borders, 1 short side, 2 long side, 3 diagonal";
+  output_image_size_descriptor.floating_point_range.resize(1);
+  output_image_size_descriptor.floating_point_range[0].from_value = 0.0;
+  output_image_size_descriptor.floating_point_range[0].to_value = 3.0;
+  config_.output_image_size = this->declare_parameter(
+    "output_image_size", 2.0, output_image_size_descriptor);
 
   // TransportHints does not actually declare the parameter
   this->declare_parameter<std::string>("image_transport", "raw");
