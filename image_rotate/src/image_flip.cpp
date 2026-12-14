@@ -188,11 +188,17 @@ void ImageFlipNode::onInit()
       if (img_pub_ && img_pub_.getNumSubscribers() == 0) {
         RCLCPP_DEBUG(get_logger(), "Unsubscribing from image topic.");
         img_sub_.shutdown();
-        cam_sub_.shutdown();
+        // Reset the subscriber instead of calling shutdown(): shutdown() leaves the
+        // synchronization check timer of the CameraSubscriber running, which crashes
+        // when it fires after the subscriptions are destroyed.
+        cam_sub_ = image_transport::CameraSubscriber();
       } else if (cam_pub_ && cam_pub_.getNumSubscribers() == 0) {
         RCLCPP_DEBUG(get_logger(), "Unsubscribing from image topic.");
         img_sub_.shutdown();
-        cam_sub_.shutdown();
+        // Reset the subscriber instead of calling shutdown(): shutdown() leaves the
+        // synchronization check timer of the CameraSubscriber running, which crashes
+        // when it fires after the subscriptions are destroyed.
+        cam_sub_ = image_transport::CameraSubscriber();
       } else {
         // For compressed topics to remap appropriately, we need to pass a
         // fully expanded and remapped topic name to image_transport
