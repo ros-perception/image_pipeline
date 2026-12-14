@@ -59,7 +59,6 @@ def optionsValidCharuco(options, parser):
         )
         return False
 
-    # TODO: check for fisheye and stereo (not implemented with ChArUco)
     return True
 
 

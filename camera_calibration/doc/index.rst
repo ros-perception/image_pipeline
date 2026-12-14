@@ -67,7 +67,7 @@ Other targets are selected with ``--pattern``:
   ``--square`` is the distance between two consecutive rows, which is half the distance between two circles of the same row.
 * ``--pattern charuco``: a ChArUco board, a checkerboard with ArUco markers in its white squares. ``--size`` is the number of *squares* in each direction, for example ``9x7``, ``--square`` their side, ``--charuco_marker_size`` the side of the markers, and ``--aruco_dict`` their dictionary, for example ``5x5_250``.
   ChArUco boards are detected even when they are partly out of the image.
-  ChArUco boards only work with monocular pinhole cameras, see :ref:`known-issues`.
+  See :ref:`known-issues` for current ChArUco limitations.
 
 .. _fisheye-cameras:
 
@@ -106,11 +106,10 @@ See `the camera_info documentation <https://docs.ros.org/en/rolling/p/image_pipe
 5. Known issues
 ---------------
 
-* **ChArUco boards only work with monocular pinhole cameras.**
+* **ChArUco boards have limitations in stereo and pinhole modes.**
   With a stereo camera, ``cameracalibrator`` only takes a sample when all the corners of the board are detected in both images, which is rare, so **CALIBRATE** may never be enabled.
   ``tarfile_calibration`` only supports checkerboards.
-  With a fisheye camera, the calibration raises ``NotImplementedError``.
-  The calibration options, like ``--k-coefficients``, are ignored with ChArUco boards.
+  With a pinhole camera, calibration options like ``--k-coefficients`` are ignored with ChArUco boards.
 * **The stereo calibration of fisheye cameras gives a wrong projection matrix P.**
   The intrinsics, the distortion and the baseline are right, but the rotation ``R`` is applied a second time in ``P``.
   The epipolar error shown after the calibration is about 0.5 pixels instead of 0.05 with a pinhole camera, and the stereo measurements based on the ``camera_info`` are wrong: ``cameracheck`` measures squares about 30% too small.
