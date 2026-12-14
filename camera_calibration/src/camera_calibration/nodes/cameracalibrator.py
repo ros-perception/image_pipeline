@@ -209,7 +209,8 @@ def main():
         '--disable_calib_cb_fast_check',
         action='store_true',
         default=False,
-        help='uses the CALIB_CB_FAST_CHECK flag for findChessboardCorners',
+        help='disable the CALIB_CB_FAST_CHECK flag of findChessboardCorners, which quickly '
+             'rejects images without a chessboard',
     )
     group.add_option(
         '--max-chessboard-speed',

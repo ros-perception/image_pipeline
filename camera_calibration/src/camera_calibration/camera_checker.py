@@ -199,7 +199,7 @@ class CameraCheckerNode(Node):
 
             reprojection_rms = numpy.sqrt(
                 numpy.sum(numpy.array(reprojection_errors) ** 2)
-                / numpy.product(reprojection_errors.shape)
+                / numpy.prod(reprojection_errors.shape)
             )
 
             # Print the results

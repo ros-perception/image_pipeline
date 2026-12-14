@@ -257,24 +257,38 @@ class CalibrationNode(Node):
         )
         return False
 
+    def call_set_camera_info(self, client, camera_info):
+        """Send camera_info with client, and return the response, or None if it failed."""
+        name = self.resolve_service_name(client.srv_name)
+        if not client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().error(
+                f'Service {name} is not available, the calibration was not sent. '
+                'Use SAVE to keep it.'
+            )
+            return None
+        req = sensor_msgs.srv.SetCameraInfo.Request()
+        req.camera_info = camera_info
+        response = client.call(req, timeout_sec=5.0)
+        if response is None:
+            self.get_logger().error(f'Service {name} did not answer in time.')
+        return response
+
     def do_upload(self):
         self.c.report()
         print(self.c.ost())
         info = self.c.as_message()
 
-        req = sensor_msgs.srv.SetCameraInfo.Request()
-        rv = True
         if self.c.is_mono:
-            req.camera_info = info
-            response = self.set_camera_info_service.call(req)
-            rv = self.check_set_camera_info(response)
+            clients = [(self.set_camera_info_service, info)]
         else:
-            req.camera_info = info[0]
-            response = self.set_left_camera_info_service.call(req)
-            rv = rv and self.check_set_camera_info(response)
-            req.camera_info = info[1]
-            response = self.set_right_camera_info_service.call(req)
-            rv = rv and self.check_set_camera_info(response)
+            clients = [
+                (self.set_left_camera_info_service, info[0]),
+                (self.set_right_camera_info_service, info[1]),
+            ]
+        rv = True
+        for client, camera_info in clients:
+            response = self.call_set_camera_info(client, camera_info)
+            rv = rv and response is not None and self.check_set_camera_info(response)
         return rv
 
     def get_topic_qos(self, topic_name: str) -> QoSProfile:

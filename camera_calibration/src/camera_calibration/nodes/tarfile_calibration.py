@@ -33,6 +33,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 import os
+import sys
 import tarfile
 
 from camera_calibration.calibrator import ChessboardInfo
@@ -51,6 +52,30 @@ def display(win_name, img):
     k = cv2.waitKey(0)
     cv2.destroyWindow(win_name)
     if k in [27, ord('q')]:
+        sys.exit(0)
+
+
+def upload_camera_info(requests):
+    """Send each camera info with its set_camera_info service, given as (service, camera_info)."""
+    rclpy.init(args=sys.argv)
+    node = rclpy.create_node('tarfile_calibration')
+    try:
+        for service, camera_info in requests:
+            client = node.create_client(sensor_msgs.srv.SetCameraInfo, service)
+            name = node.resolve_service_name(service)
+            if not client.wait_for_service(timeout_sec=5.0):
+                raise RuntimeError(f'service {name} is not available')
+            request = sensor_msgs.srv.SetCameraInfo.Request(camera_info=camera_info)
+            future = client.call_async(request)
+            rclpy.spin_until_future_complete(node, future, timeout_sec=5.0)
+            response = future.result()
+            if response is None or not response.success:
+                raise RuntimeError(
+                    f'connected to {name}, but failed setting camera_info'
+                )
+            print(f'Sent the calibration to {name}')
+    finally:
+        node.destroy_node()
         rclpy.shutdown()
 
 
@@ -69,29 +94,12 @@ def cal_from_tarfile(
     if upload:
         info = calibrator.as_message()
         if mono:
-            set_camera_info_service = rclpy.ServiceProxy(
-                '%s/set_camera_info' % 'camera', sensor_msgs.srv.SetCameraInfo
-            )
-
-            response = set_camera_info_service.call(info)
-            if not response.success:
-                raise RuntimeError(
-                    'connected to set_camera_info service, but failed setting camera_info'
-                )
+            upload_camera_info([('camera/set_camera_info', info)])
         else:
-            set_left_camera_info_service = rclpy.ServiceProxy(
-                '%s/set_camera_info' % 'left_camera', sensor_msgs.srv.SetCameraInfo
-            )
-            set_right_camera_info_service = rclpy.ServiceProxy(
-                '%s/set_camera_info' % 'right_camera', sensor_msgs.srv.SetCameraInfo
-            )
-
-            response1 = set_left_camera_info_service(info[0])
-            response2 = set_right_camera_info_service(info[1])
-            if not (response1.result().success and response2.result().success):
-                raise RuntimeError(
-                    'connected to set_camera_info service, but failed setting camera_info'
-                )
+            upload_camera_info([
+                ('left_camera/set_camera_info', info[0]),
+                ('right_camera/set_camera_info', info[1]),
+            ])
 
     if visualize:
         # Show rectified images
@@ -209,7 +217,8 @@ def main():
         default=False,
         action='store_true',
         dest='upload',
-        help='Upload results to camera(s).',
+        help='Upload results to camera(s), with the camera/set_camera_info service, or '
+             'left_camera/set_camera_info and right_camera/set_camera_info for a stereo camera.',
     )
     parser.add_option(
         '--fix-principal-point',
@@ -254,7 +263,7 @@ def main():
              'original image are in calibrated image). default %default)',
     )
 
-    options, args = parser.parse_args()
+    options, args = parser.parse_args(rclpy.utilities.remove_ros_args(sys.argv)[1:])
 
     if len(options.size) != len(options.square):
         parser.error('Number of size and square inputs must be the same!')
