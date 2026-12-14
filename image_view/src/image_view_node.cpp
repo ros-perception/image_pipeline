@@ -63,6 +63,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <image_transport/image_transport.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
+#include <sensor_msgs/image_encodings.hpp>
 #include <std_msgs/msg/header.hpp>
 
 #include "utils.hpp"
@@ -205,6 +206,15 @@ void ImageViewNode::imageCb(const sensor_msgs::msg::Image::ConstSharedPtr & msg)
 
     // Add a special rule for YUV format
     if (encoding.find("yuv") != std::string::npos) {
+      encoding = "bgr8";
+    }
+
+    // The display must be 8-bit color or mono: show depth, 16-bit and
+    // floating point images, and color-mapped images, as bgr8
+    namespace enc = sensor_msgs::image_encodings;
+    if (options.colormap != -1 ||
+      !(enc::isColor(encoding) || enc::isMono(encoding)) || enc::bitDepth(encoding) != 8)
+    {
       encoding = "bgr8";
     }
 
