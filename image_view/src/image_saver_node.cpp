@@ -153,16 +153,19 @@ bool ImageSaverNode::saveImage(
 
     if (save_all_image_ || save_image_service_) {
       if (stamped_filename_) {
-        filename.insert(0, std::to_string(this->now().nanoseconds()));
+        // Add the time to the name of the file, not to the start of its directory
+        const std::filesystem::path path{filename};
+        filename = (path.parent_path() /
+          (std::to_string(this->now().nanoseconds()) + path.filename().string())).string();
       }
 
-      if (cv::imwrite(filename, image)) {
-        RCLCPP_INFO(this->get_logger(), "Saved image %s", filename.c_str());
-      } else {
-        RCLCPP_ERROR(this->get_logger(), "Failed to save image to path %s", filename.c_str());
-      }
-
+      const bool saved = cv::imwrite(filename, image);
       save_image_service_ = false;
+      if (!saved) {
+        RCLCPP_ERROR(this->get_logger(), "Failed to save image to path %s", filename.c_str());
+        return false;
+      }
+      RCLCPP_INFO(this->get_logger(), "Saved image %s", filename.c_str());
     } else {
       return false;
     }
