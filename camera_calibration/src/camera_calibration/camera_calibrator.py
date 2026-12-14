@@ -35,7 +35,7 @@ from queue import Queue
 import threading
 import time
 
-from camera_calibration.calibrator import CAMERA_MODEL, Patterns
+from camera_calibration.calibrator import CalibrationException, CAMERA_MODEL, Patterns
 from camera_calibration.mono_calibrator import MonoCalibrator
 from camera_calibration.stereo_calibrator import StereoCalibrator
 import cv2
@@ -357,7 +357,7 @@ class OpenCVCalibrationNode(CalibrationNode):
                 if 180 <= y < 280:
                     print('**** Calibrating ****')
                     # Perform calibration in another thread to prevent UI blocking
-                    threading.Thread(target=self.c.do_calibration, name='Calibration').start()
+                    threading.Thread(target=self._run_calibration, name='Calibration').start()
                     self.buttons(self._last_display)
                     self.queue_display.put(self._last_display)
             if self.c.calibrated:
@@ -367,6 +367,15 @@ class OpenCVCalibrationNode(CalibrationNode):
                     # Only shut down if we set camera info correctly, #3993
                     if self.do_upload():
                         rclpy.shutdown()
+
+    def _run_calibration(self):
+        try:
+            self.c.do_calibration()
+        except (CalibrationException, NotImplementedError, cv2.error) as exc:
+            self.get_logger().error(
+                f'Calibration failed: {exc}\nThe collected samples are still available; '
+                'check the settings or add more samples, then try again.'
+            )
 
     def on_model_change(self, model_select_val):
         if self.c is None:
