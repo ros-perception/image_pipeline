@@ -42,7 +42,8 @@ rclcpp::QoS getQosProfile(rclcpp::Node * node, const std::string & topic)
 {
   /**
    * Given a topic name, get the QoS profile with which it is being published.
-￼  * Replaces history and depth settings with default sensor values since they cannot be retrieved.
+   * Replaces history and depth settings with default sensor values since they cannot be retrieved,
+   * and the durability with volatile, which is compatible with any publisher.
    * @param node pointer to the ROS node
    * @param topic name of the topic
    * @returns QoS profile of the publisher to the topic. If there are several publishers, it returns
@@ -56,6 +57,10 @@ rclcpp::QoS getQosProfile(rclcpp::Node * node, const std::string & topic)
     auto profile = topics_info[0].qos_profile();
     profile.history(rclcpp::SensorDataQoS().history());
     profile.keep_last(rclcpp::SensorDataQoS().depth());
+    // A volatile subscription matches both volatile and transient local publishers.
+    // The profile is also used for camera_info, whose publisher may be volatile even
+    // when the image publisher is transient local.
+    profile.durability(rclcpp::DurabilityPolicy::Volatile);
     return profile;
   } else {
     return rclcpp::SensorDataQoS();
