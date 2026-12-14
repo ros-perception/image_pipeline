@@ -380,24 +380,6 @@ void DisparityNode::imageCb(
   disp_msg->header = l_info_msg->header;
   disp_msg->image.header = l_info_msg->header;
 
-  // Compute window of (potentially) valid disparities
-  int border = block_matcher_.getCorrelationWindowSize() / 2;
-  int left = block_matcher_.getDisparityRange() + block_matcher_.getMinDisparity() + border - 1;
-  int wtf;
-  if (block_matcher_.getMinDisparity() >= 0) {
-    wtf = border + block_matcher_.getMinDisparity();
-  } else {
-    wtf = std::max(border, -block_matcher_.getMinDisparity());
-  }
-  // TODO(jacobperron): the message width has not been set yet! What should we do here?
-  int right = disp_msg->image.width - 1 - wtf;
-  int top = border;
-  int bottom = disp_msg->image.height - 1 - border;
-  disp_msg->valid_window.x_offset = left;
-  disp_msg->valid_window.y_offset = top;
-  disp_msg->valid_window.width = right - left;
-  disp_msg->valid_window.height = bottom - top;
-
   // Create cv::Mat views onto all buffers
   const cv::Mat_<uint8_t> l_image =
     cv_bridge::toCvShare(l_image_msg, sensor_msgs::image_encodings::MONO8)->image;
@@ -406,6 +388,24 @@ void DisparityNode::imageCb(
 
   // Perform block matching to find the disparities
   block_matcher_.processDisparity(l_image, r_image, model_, *disp_msg);
+
+  // Compute window of (potentially) valid disparities, now that the size of the image is known
+  int border = block_matcher_.getCorrelationWindowSize() / 2;
+  int left = std::max(
+    block_matcher_.getDisparityRange() + block_matcher_.getMinDisparity() + border - 1, 0);
+  int wtf;
+  if (block_matcher_.getMinDisparity() >= 0) {
+    wtf = border + block_matcher_.getMinDisparity();
+  } else {
+    wtf = std::max(border, -block_matcher_.getMinDisparity());
+  }
+  int right = static_cast<int>(disp_msg->image.width) - 1 - wtf;
+  int top = border;
+  int bottom = static_cast<int>(disp_msg->image.height) - 1 - border;
+  disp_msg->valid_window.x_offset = left;
+  disp_msg->valid_window.y_offset = top;
+  disp_msg->valid_window.width = std::max(right - left, 0);
+  disp_msg->valid_window.height = std::max(bottom - top, 0);
 
   pub_disparity_->publish(std::move(disp_msg));
 }
