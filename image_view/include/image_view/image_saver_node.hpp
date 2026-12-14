@@ -50,6 +50,7 @@
 #define IMAGE_VIEW__IMAGE_SAVER_NODE_HPP_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include <rclcpp/rclcpp.hpp>
@@ -81,8 +82,9 @@ private:
   bool is_first_image_{true};
   bool has_camera_info_{false};
   size_t count_{0u};
-  rclcpp::Time start_time_;
-  rclcpp::Time end_time_;
+  // Set by the start and end services, in the clock type of the node
+  std::optional<rclcpp::Time> start_time_;
+  std::optional<rclcpp::Time> end_time_;
   image_transport::CameraSubscriber cam_sub_;
   image_transport::Subscriber image_sub_;
   rclcpp::Service<std_srvs::srv::Empty>::SharedPtr save_srv_;
@@ -102,6 +104,7 @@ private:
     const std::shared_ptr<rmw_request_id_t> request_header,
     const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
     std::shared_ptr<std_srvs::srv::Trigger::Response> response);
+  bool isBetweenStartAndEnd(const builtin_interfaces::msg::Time & stamp) const;
   void callbackWithoutCameraInfo(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg);
   void callbackWithCameraInfo(
     const sensor_msgs::msg::Image::ConstSharedPtr & image_msg,
