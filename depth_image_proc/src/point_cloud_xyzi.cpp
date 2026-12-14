@@ -177,8 +177,10 @@ void PointCloudXyziNode::imageCb(
     intensity_msg = intensity_msg_in;
   }
 
-  // Supported color encodings: MONO8, MONO16
-  if (intensity_msg->encoding != enc::MONO8 || intensity_msg->encoding != enc::MONO16) {
+  // Supported intensity encodings: MONO8, MONO16, 16UC1, 32FC1. Convert the others to MONO8.
+  if (intensity_msg->encoding != enc::MONO8 && intensity_msg->encoding != enc::MONO16 &&
+    intensity_msg->encoding != enc::TYPE_16UC1 && intensity_msg->encoding != enc::TYPE_32FC1)
+  {
     try {
       intensity_msg = cv_bridge::toCvCopy(intensity_msg, enc::MONO8)->toImageMsg();
     } catch (const cv_bridge::Exception & e) {
