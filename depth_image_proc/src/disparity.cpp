@@ -27,6 +27,8 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -129,6 +131,31 @@ void DisparityNode::depthCb(
   const sensor_msgs::msg::Image::ConstSharedPtr & depth_msg,
   const sensor_msgs::msg::CameraInfo::ConstSharedPtr & info_msg)
 {
+  size_t bytes_per_pixel = 0;
+  if (depth_msg->encoding == sensor_msgs::image_encodings::TYPE_16UC1) {
+    bytes_per_pixel = sizeof(uint16_t);
+  } else if (depth_msg->encoding == sensor_msgs::image_encodings::TYPE_32FC1) {
+    bytes_per_pixel = sizeof(float);
+  } else {
+    RCLCPP_ERROR(
+      get_logger(), "Depth image has unsupported encoding [%s]", depth_msg->encoding.c_str());
+    return;
+  }
+
+  const size_t min_step = static_cast<size_t>(depth_msg->width) * bytes_per_pixel;
+  const size_t min_bytes = static_cast<size_t>(depth_msg->height) * depth_msg->step;
+  if (depth_msg->width == 0 || depth_msg->height == 0 ||
+    depth_msg->step < min_step || depth_msg->data.size() < min_bytes)
+  {
+    RCLCPP_ERROR(
+      get_logger(),
+      "Depth image buffer is inconsistent with declared dimensions "
+      "(width=%u, height=%u, step=%u, data size=%zu, expected >=%zu); skipping.",
+      depth_msg->width, depth_msg->height, depth_msg->step,
+      depth_msg->data.size(), min_bytes);
+    return;
+  }
+
   auto disp_msg = std::make_unique<DisparityImage>();
   disp_msg->header = depth_msg->header;
   disp_msg->image.header = disp_msg->header;

@@ -77,6 +77,9 @@ bool StereoProcessor::process(
 
   // Do block matching to produce the disparity image
   if (flags & DISPARITY) {
+    if (output.left.rect.size() != output.right.rect.size()) {
+      return false;
+    }
     processDisparity(output.left.rect, output.right.rect, model, output.disparity);
   }
 
@@ -105,6 +108,9 @@ void StereoProcessor::processDisparity(
   static const int DPP = 16;  // disparities per pixel
   static const double inv_dpp = 1.0 / DPP;
 
+  if (left_rect.size() != right_rect.size()) {
+    return;
+  }
   // Block matcher produces 16-bit signed (fixed point) disparity image
   if (current_stereo_algorithm_ == BM) {
     block_matcher_->compute(left_rect, right_rect, disparity16_);

@@ -148,12 +148,18 @@ void DebayerNode::imageCb(const sensor_msgs::msg::Image::ConstSharedPtr & raw_ms
   } else if (sensor_msgs::image_encodings::isColor(raw_msg->encoding)) {
     pub_color_.publish(raw_msg);
   } else if (sensor_msgs::image_encodings::isBayer(raw_msg->encoding)) {
-    if (raw_msg->width == 0 || raw_msg->height == 0 || raw_msg->data.empty()) {
+    const size_t bytes_per_pixel = static_cast<size_t>(bit_depth / 8);
+    const size_t min_step = static_cast<size_t>(raw_msg->width) * bytes_per_pixel;
+    const size_t min_bytes = static_cast<size_t>(raw_msg->height) * raw_msg->step;
+    if (raw_msg->width == 0 || raw_msg->height == 0 || bytes_per_pixel == 0 ||
+      raw_msg->step < min_step || raw_msg->data.size() < min_bytes)
+    {
       RCLCPP_WARN(
         this->get_logger(),
-        "Received malformed Bayer image on topic '%s' (width=%u, height=%u, data size=%zu); "
-        "skipping.",
-        sub_raw_.getTopic().c_str(), raw_msg->width, raw_msg->height, raw_msg->data.size());
+        "Received malformed Bayer image on topic '%s' "
+        "(width=%u, height=%u, step=%u, data size=%zu, expected >=%zu); skipping.",
+        sub_raw_.getTopic().c_str(), raw_msg->width, raw_msg->height, raw_msg->step,
+        raw_msg->data.size(), min_bytes);
       return;
     }
 

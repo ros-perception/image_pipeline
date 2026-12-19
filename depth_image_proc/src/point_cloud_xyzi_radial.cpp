@@ -147,30 +147,77 @@ void PointCloudXyziRadialNode::imageCb(
     transform_ = initMatrix(cv::Mat_<double>(3, 3, &K_[0]), cv::Mat(D_), width_, height_, true);
   }
 
-  // Convert Depth Image to Pointcloud
+  // Validate depth image buffer before converting
+  size_t depth_bpp = 0;
   if (depth_msg->encoding == sensor_msgs::image_encodings::TYPE_16UC1) {
-    convertDepthRadial<uint16_t>(depth_msg, *cloud_msg, transform_);
+    depth_bpp = sizeof(uint16_t);
   } else if (depth_msg->encoding == sensor_msgs::image_encodings::TYPE_32FC1) {
-    convertDepthRadial<float>(depth_msg, *cloud_msg, transform_);
+    depth_bpp = sizeof(float);
   } else {
     RCLCPP_ERROR(
       get_logger(), "Depth image has unsupported encoding [%s]", depth_msg->encoding.c_str());
     return;
   }
 
+  const size_t min_depth_step = static_cast<size_t>(depth_msg->width) * depth_bpp;
+  const size_t min_depth_bytes = static_cast<size_t>(depth_msg->height) * depth_msg->step;
+  if (depth_msg->width == 0 || depth_msg->height == 0 ||
+    depth_msg->step < min_depth_step || depth_msg->data.size() < min_depth_bytes)
+  {
+    RCLCPP_ERROR(
+      get_logger(),
+      "Depth image buffer is inconsistent with declared dimensions "
+      "(width=%u, height=%u, step=%u, data size=%zu, expected >=%zu); skipping.",
+      depth_msg->width, depth_msg->height, depth_msg->step,
+      depth_msg->data.size(), min_depth_bytes);
+    return;
+  }
+
+  // Convert Depth Image to Pointcloud
+  if (depth_msg->encoding == sensor_msgs::image_encodings::TYPE_16UC1) {
+    convertDepthRadial<uint16_t>(depth_msg, *cloud_msg, transform_);
+  } else {
+    convertDepthRadial<float>(depth_msg, *cloud_msg, transform_);
+  }
+
+  // Validate intensity image dimensions and buffer before converting
+  const bool is_u16_intensity =
+    intensity_msg->encoding == sensor_msgs::image_encodings::MONO16 ||
+    intensity_msg->encoding == sensor_msgs::image_encodings::TYPE_16UC1;
+  size_t intensity_bpp = 0;
   if (intensity_msg->encoding == sensor_msgs::image_encodings::MONO8) {
-    convertIntensity<uint8_t>(intensity_msg, *cloud_msg);
-  } else if (intensity_msg->encoding == sensor_msgs::image_encodings::MONO16) {
-    convertIntensity<uint16_t>(intensity_msg, *cloud_msg);
-  } else if (intensity_msg->encoding == sensor_msgs::image_encodings::TYPE_16UC1) {
-    convertIntensity<uint16_t>(intensity_msg, *cloud_msg);
+    intensity_bpp = sizeof(uint8_t);
+  } else if (is_u16_intensity) {
+    intensity_bpp = sizeof(uint16_t);
   } else if (intensity_msg->encoding == sensor_msgs::image_encodings::TYPE_32FC1) {
-    convertIntensity<float>(intensity_msg, *cloud_msg);
+    intensity_bpp = sizeof(float);
   } else {
     RCLCPP_ERROR(
       get_logger(), "Intensity image has unsupported encoding [%s]",
       intensity_msg->encoding.c_str());
     return;
+  }
+
+  const size_t min_int_step = static_cast<size_t>(intensity_msg->width) * intensity_bpp;
+  const size_t min_int_bytes = static_cast<size_t>(intensity_msg->height) * intensity_msg->step;
+  if (intensity_msg->width != depth_msg->width || intensity_msg->height != depth_msg->height ||
+    intensity_msg->step < min_int_step || intensity_msg->data.size() < min_int_bytes)
+  {
+    RCLCPP_ERROR(
+      get_logger(),
+      "Intensity image buffer is inconsistent with depth/declared dimensions "
+      "(width=%u, height=%u, step=%u, data size=%zu, expected >=%zu); skipping.",
+      intensity_msg->width, intensity_msg->height, intensity_msg->step,
+      intensity_msg->data.size(), min_int_bytes);
+    return;
+  }
+
+  if (intensity_msg->encoding == sensor_msgs::image_encodings::MONO8) {
+    convertIntensity<uint8_t>(intensity_msg, *cloud_msg);
+  } else if (is_u16_intensity) {
+    convertIntensity<uint16_t>(intensity_msg, *cloud_msg);
+  } else {
+    convertIntensity<float>(intensity_msg, *cloud_msg);
   }
 
   pub_point_cloud_->publish(std::move(cloud_msg));

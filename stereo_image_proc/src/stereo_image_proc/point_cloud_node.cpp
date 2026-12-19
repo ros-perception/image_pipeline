@@ -238,6 +238,21 @@ void PointCloudNode::imageCb(
   // The cv::Mat_ constructor doesn't accept a const data data pointer
   // so we remove the constness before reinterpreting into float.
   // This is "safe" since our cv::Mat is const.
+
+  const size_t min_step = static_cast<size_t>(dimage.width) * sizeof(float);
+  const size_t min_bytes = static_cast<size_t>(dimage.height) * dimage.step;
+  if (dimage.width == 0 || dimage.height == 0 ||
+    dimage.step < min_step || dimage.data.size() < min_bytes)
+  {
+    RCLCPP_ERROR(
+      get_logger(),
+      "Disparity image buffer is inconsistent with declared dimensions "
+      "(width=%u, height=%u, step=%u, data size=%zu, expected >=%zu); skipping.",
+      dimage.width, dimage.height, dimage.step,
+      dimage.data.size(), min_bytes);
+    return;
+  }
+
   float * data = reinterpret_cast<float *>(const_cast<uint8_t *>(&dimage.data[0]));
 
   const cv::Mat_<float> dmat(dimage.height, dimage.width, data, dimage.step);
