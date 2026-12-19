@@ -211,8 +211,14 @@ void PointCloudXyzrgbRadialNode::imageCb(
     {
       rgb_msg = cv_rsz.toImageMsg();
     } else {
-      rgb_msg =
-        cv_bridge::toCvCopy(cv_rsz.toImageMsg(), sensor_msgs::image_encodings::RGB8)->toImageMsg();
+      try {
+        rgb_msg = cv_bridge::toCvCopy(
+          cv_rsz.toImageMsg(), sensor_msgs::image_encodings::RGB8)->toImageMsg();
+      } catch (const std::exception & e) {  // cv_bridge::Exception or cv::Exception
+        RCLCPP_ERROR(
+          get_logger(), "Unsupported encoding [%s]: %s", rgb_msg->encoding.c_str(), e.what());
+        return;
+      }
     }
   } else {
     rgb_msg = rgb_msg_in;
@@ -258,7 +264,7 @@ void PointCloudXyzrgbRadialNode::imageCb(
   } else {
     try {
       rgb_msg = cv_bridge::toCvCopy(rgb_msg, sensor_msgs::image_encodings::RGB8)->toImageMsg();
-    } catch (cv_bridge::Exception & e) {
+    } catch (const std::exception & e) {  // cv_bridge::Exception or cv::Exception
       RCLCPP_ERROR(
         get_logger(), "Unsupported encoding [%s]: %s", rgb_msg->encoding.c_str(), e.what());
       return;
