@@ -161,13 +161,25 @@ void PointCloudXyziNode::imageCb(
     cv_bridge::CvImage cv_rsz;
     cv_rsz.header = cv_ptr->header;
     cv_rsz.encoding = cv_ptr->encoding;
-    cv::resize(
-      cv_ptr->image.rowRange(0, depth_msg->height / ratio), cv_rsz.image,
-      cv::Size(depth_msg->width, depth_msg->height));
+    try {
+      cv::resize(
+        cv_ptr->image.rowRange(0, depth_msg->height / ratio), cv_rsz.image,
+        cv::Size(depth_msg->width, depth_msg->height));
+    } catch (const cv::Exception & e) {
+      RCLCPP_ERROR(get_logger(), "OpenCV exception while resizing intensity: %s", e.what());
+      return;
+    }
     if ((intensity_msg->encoding == enc::MONO8) || (intensity_msg->encoding == enc::MONO16)) {
       intensity_msg = cv_rsz.toImageMsg();
     } else {
-      intensity_msg = cv_bridge::toCvCopy(cv_rsz.toImageMsg(), enc::MONO8)->toImageMsg();
+      try {
+        intensity_msg = cv_bridge::toCvCopy(cv_rsz.toImageMsg(), enc::MONO8)->toImageMsg();
+      } catch (const std::exception & e) {  // cv_bridge::Exception or cv::Exception
+        RCLCPP_ERROR(
+          get_logger(), "Unsupported encoding [%s]: %s",
+          intensity_msg->encoding.c_str(), e.what());
+        return;
+      }
     }
 
     // RCLCPP_ERROR(get_logger(), "Depth resolution (%ux%u) does not match resolution (%ux%u)",
